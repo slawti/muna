@@ -1,0 +1,40 @@
+<resources>
+    <style name="Muna" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:colorAccent">@color/forest</item>
+        <item name="android:textColorSecondary">@color/muted</item>
+        <item name="android:textColorHint">@color/muted</item>
+        <item name="android:windowLightStatusBar">@bool/light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
+    </style>
+    <color name="paper">#FBFAF6</color>
+    <color name="ink">#292D29</color>
+    <color name="forest">#344B40</color>
+    <color name="on_forest">#FFFFFF</color>
+    <color name="muted">#56635C</color>
+    <bool name="light_bars">true</bool>
+    <string name="locked">Muna is locked</string>
+    <string name="unlock">Unlock Muna</string>
+    <string name="home">Upcoming dates</string>
+    <string name="date_name">Date name</string>
+    <string name="save">Save date</string>
+    <string name="lock">Lock Muna</string>
+    <style name="Heading">
+        <item name="android:fontFamily">serif</item>
+        <item name="android:textSize">36sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+    <style name="Entry">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:paddingBottom">12dp</item>
+    </style>
+    <style name="PrimaryButton" parent="android:style/Widget.Material.Button">
+        <item name="android:backgroundTint">@color/forest</item>
+        <item name="android:textColor">@color/on_forest</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minHeight">52dp</item>
+    </style>
+</resources>

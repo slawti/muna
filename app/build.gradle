@@ -1,0 +1,40 @@
+plugins { id 'com.android.application' version '8.12.0' }
+
+android {
+    namespace 'app.muna'
+    compileSdk 36
+    ndkVersion '27.1.12297006'
+    defaultConfig {
+        applicationId 'app.muna'
+        minSdk 30
+        targetSdk 36
+        versionCode 1
+        versionName '0.1'
+    }
+}
+
+def nativeDir = layout.buildDirectory.dir('generated/rustLibs')
+android.sourceSets.main.jniLibs.srcDir(nativeDir)
+def targets = ['arm64-v8a':'aarch64-linux-android', 'armeabi-v7a':'armv7-linux-androideabi',
+               'x86_64':'x86_64-linux-android', 'x86':'i686-linux-android']
+targets.each { abi, target ->
+    def task = tasks.register("buildRust_${abi}", Exec) {
+        workingDir rootProject.file('core')
+        inputs.files(fileTree(workingDir) { include 'Cargo.*', 'src/**' })
+        def destination = nativeDir.get().file("${abi}/libmuna_core.so").asFile
+        outputs.file(destination)
+        doFirst {
+            def prebuilt = new File(android.ndkDirectory, 'toolchains/llvm/prebuilt').listFiles().find { it.isDirectory() }
+            def windows = System.getProperty('os.name').startsWith('Windows')
+            def clang = new File(prebuilt, windows ? 'bin/clang.exe' : 'bin/clang')
+            environment "CARGO_TARGET_${target.toUpperCase(Locale.ROOT).replace('-', '_')}_LINKER", clang.absolutePath
+            def clangTarget = target.replace('armv7-', 'armv7a-')
+            commandLine 'cargo', 'rustc', '--locked', '--release', '--target', target, '--',
+                    '-C', "link-arg=--target=${clangTarget}30", '-C', 'link-arg=-Wl,-z,max-page-size=16384'
+        }
+        doLast {
+            project.copy { from new File(workingDir, "target/${target}/release/libmuna_core.so"); into destination.parentFile }
+        }
+    }
+    tasks.named('preBuild').configure { dependsOn task }
+}

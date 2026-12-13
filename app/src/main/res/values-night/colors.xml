@@ -1,0 +1,8 @@
+<resources>
+    <color name="paper">#202420</color>
+    <color name="ink">#F4F2EB</color>
+    <color name="forest">#B7D2C0</color>
+    <color name="on_forest">#17271D</color>
+    <color name="muted">#BBC6BD</color>
+    <bool name="light_bars">false</bool>
+</resources>
