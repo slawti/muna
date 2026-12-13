@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="216" viewBox="0 0 960 216" role="img" aria-labelledby="title desc">
+  <title id="title">Muna — a date to remember</title>
+  <desc id="desc">A cream bookmark with the lowercase m, beside a calendar with one circled day.</desc>
+  <rect width="960" height="216" rx="14" fill="#344B40"/>
+  <path d="M56 0h82v148l-41-20-41 20z" fill="#FBFAF6"/>
+  <path d="M72 93V60m0 14q0-20 12-16 10 3 10 18v17m0-19q0-20 13-16 11 3 11 18v17" fill="none" stroke="#344B40" stroke-width="6"/>
+  <text x="176" y="134" font-family="Georgia,serif" font-size="92" fill="#FBFAF6">Muna</text>
+  <g fill="none" stroke="#8BA491" stroke-width="2">
+    <path d="M580 52h322M580 90h322M580 128h322M580 166h322M626 52v114m46-114v114m46-114v114m46-114v114m46-114v114m46-114v114"/>
+    <circle cx="787" cy="109" r="15" stroke="#FBFAF6" stroke-width="3"/>
+  </g>
+</svg>
