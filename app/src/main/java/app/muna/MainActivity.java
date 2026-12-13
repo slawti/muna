@@ -5,6 +5,12 @@ import android.content.*;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.os.*;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.ColorDrawable;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.*;
 import org.json.*;
@@ -15,7 +21,7 @@ import javax.crypto.Cipher;
 
 public final class MainActivity extends Activity {
     static { System.loadLibrary("muna_core"); }
-    private static native long daysUntil(int today, int event);
+    static native long daysUntil(int today, int event);
     private static final int METHODS = BiometricManager.Authenticators.BIOMETRIC_STRONG
             | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
     private static final long TIMEOUT = 60_000;
@@ -27,6 +33,28 @@ public final class MainActivity extends Activity {
     private CancellationSignal prompt;
     private DatePickerDialog picker;
     private long stoppedAt;
+    int tabIndex;
+
+    private void display(int layout) {
+        Appearance palette = Appearance.read(this);
+        Context themed = palette.themedContext(this);
+        View screen = LayoutInflater.from(themed).inflate(layout, null);
+        screen.setBackgroundColor(palette.background);
+        getWindow().setBackgroundDrawable(new ColorDrawable(palette.background));
+        setContentView(screen);
+        int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        getWindow().getInsetsController().setSystemBarsAppearance(palette.mode.equals("light") ? bars : 0, bars);
+        ((ImageView)screen.findViewById(R.id.brand_mark)).setImageTintList(ColorStateList.valueOf(palette.accentText));
+        for (int id : new int[]{R.id.unlock, R.id.add, R.id.save}) {
+            Button button = screen.findViewById(id);
+            if (button != null) {
+                button.setBackgroundTintList(ColorStateList.valueOf(palette.accent));
+                button.setTextColor(palette.onAccent);
+            }
+        }
+        Button lock = screen.findViewById(R.id.lock);
+        if (lock != null) lock.setTextColor(palette.accentText);
+    }
 
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
@@ -38,6 +66,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(null);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        getWindow().setDecorFitsSystemWindows(false);
         vault = new Vault(getNoBackupFilesDir());
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_DATE_CHANGED);
@@ -56,7 +85,8 @@ public final class MainActivity extends Activity {
         selected = null;
         vault.close();
         handler.removeCallbacks(expire);
-        setContentView(R.layout.locked);
+        tabIndex = 0;
+        display(R.layout.locked);
         ((TextView)findViewById(R.id.status)).setText(message);
         findViewById(R.id.unlock).setOnClickListener(v -> unlock());
     }
@@ -89,6 +119,7 @@ public final class MainActivity extends Activity {
                         byte[] data = vault.open(result.getCryptoObject().getCipher());
                         try { dates = new JSONArray(new String(data, StandardCharsets.UTF_8)); }
                         finally { Arrays.fill(data, (byte)0); }
+                        selected = LocalDate.now();
                         showHome();
                     } catch (Exception e) { lock("Could not open the vault. Your saved dates were not changed."); }
                 }
@@ -97,16 +128,17 @@ public final class MainActivity extends Activity {
     }
 
     private void showHome() {
-        setContentView(R.layout.home);
-        selected = LocalDate.now();
+        display(R.layout.home);
+        TabShell.bind(this, tabIndex);
         chooseDateLabel();
         findViewById(R.id.add).setOnClickListener(button -> {
             button.setVisibility(android.view.View.GONE);
+            findViewById(R.id.home_scroll).setVisibility(android.view.View.GONE);
             findViewById(R.id.editor).setVisibility(android.view.View.VISIBLE);
             findViewById(R.id.title).requestFocus();
         });
         findViewById(R.id.choose).setOnClickListener(v -> {
-            picker = new DatePickerDialog(this, (view, year, month, day) -> {
+            picker = new DatePickerDialog(v.getContext(), (view, year, month, day) -> {
                 selected = LocalDate.of(year, month + 1, day);
                 chooseDateLabel();
             }, selected.getYear(), selected.getMonthValue() - 1, selected.getDayOfMonth());
@@ -122,6 +154,39 @@ public final class MainActivity extends Activity {
         ((Button)findViewById(R.id.choose)).setText("Date: " + selected);
     }
 
+    void changeAppearance(String mode, int accent) {
+        if (dates == null) return;
+        ScrollView home = findViewById(R.id.home_scroll);
+        ViewGroup pages = findViewById(R.id.pages);
+        int homeY = home.getScrollY();
+        int settingsY = pages.getChildAt(tabIndex).getScrollY();
+        boolean editing = findViewById(R.id.editor).getVisibility() == View.VISIBLE;
+        String draft = ((EditText)findViewById(R.id.title)).getText().toString();
+        Appearance.save(this, mode, accent);
+        showHome();
+        if (dates == null) return;
+        if (editing) {
+            findViewById(R.id.add).setVisibility(View.GONE);
+            findViewById(R.id.home_scroll).setVisibility(View.GONE);
+            findViewById(R.id.editor).setVisibility(View.VISIBLE);
+            ((EditText)findViewById(R.id.title)).setText(draft);
+        }
+        restoreScroll(findViewById(R.id.home_scroll), homeY);
+        ViewGroup newPages = findViewById(R.id.pages);
+        restoreScroll(newPages.getChildAt(tabIndex), settingsY);
+    }
+
+    private void restoreScroll(View view, int y) {
+        if (y == 0) return;
+        view.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (b <= t) return;
+                v.removeOnLayoutChangeListener(this);
+                v.scrollTo(0, y);
+            }
+        });
+    }
+
     private void save() {
         EditText input = findViewById(R.id.title);
         String title = input.getText().toString().trim();
@@ -132,8 +197,11 @@ public final class MainActivity extends Activity {
             byte[] data = next.toString().getBytes(StandardCharsets.UTF_8);
             try { vault.save(data); } finally { Arrays.fill(data, (byte)0); }
             dates = next;
+            getSystemService(android.view.inputmethod.InputMethodManager.class)
+                    .hideSoftInputFromWindow(input.getWindowToken(), 0);
             input.setText("");
             findViewById(R.id.editor).setVisibility(android.view.View.GONE);
+            findViewById(R.id.home_scroll).setVisibility(android.view.View.VISIBLE);
             findViewById(R.id.add).setVisibility(android.view.View.VISIBLE);
             renderDates();
         } catch (Exception e) { Toast.makeText(this, "Could not save the date. Try again.", Toast.LENGTH_LONG).show(); }
@@ -141,29 +209,10 @@ public final class MainActivity extends Activity {
 
     private void renderDates() {
         LinearLayout list = findViewById(R.id.dates);
-        list.removeAllViews();
         int today = Math.toIntExact(LocalDate.now().toEpochDay());
-        TreeMap<Long,List<String>> sorted = new TreeMap<>();
         try {
-            for (int i = 0; i < dates.length(); i++) {
-                JSONObject record = dates.getJSONObject(i);
-                LocalDate day = LocalDate.parse(record.getString("date"));
-                long remaining = daysUntil(today, Math.toIntExact(day.toEpochDay()));
-                sorted.computeIfAbsent(remaining, n -> new ArrayList<>()).add(record.getString("title") + " · " + day);
-            }
-        } catch (Exception e) { lock("Could not read the saved dates."); return; }
-        if (sorted.tailMap(0L).isEmpty()) row(list, "No upcoming dates");
-        sorted.tailMap(0L).forEach((n, names) -> names.forEach(name -> row(list,
-                (n == 0 ? "Today" : n == 1 ? "1 day left" : n + " days left") + " — " + name)));
-        if (!sorted.headMap(0L).isEmpty()) row(list, "Past");
-        sorted.headMap(0L, false).descendingMap().values().forEach(names -> names.forEach(name -> row(list, name)));
-    }
-
-    private void row(LinearLayout list, String text) {
-        TextView view = new TextView(this);
-        view.setTextAppearance(R.style.Entry);
-        view.setText(text);
-        list.addView(view);
+            DateList.render(list, dates, today);
+        } catch (Exception e) { lock("Could not read the saved dates."); }
     }
 
     @Override protected void onStop() {

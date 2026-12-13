@@ -1,0 +1,34 @@
+<resources>
+    <string name="date_empty">No dates yet</string>
+    <string name="date_no_upcoming">No upcoming dates</string>
+    <string name="date_past">Past</string>
+    <string name="date_today">Today</string>
+    <string name="date_one_left">%1$d day left</string>
+    <string name="date_days_left">%1$d days left</string>
+    <dimen name="date_row_space">12dp</dimen>
+    <dimen name="date_card_radius">16dp</dimen>
+    <dimen name="date_card_stroke">1dp</dimen>
+    <style name="DateHero">
+        <item name="android:textSize">44sp</item>
+        <item name="android:fontFamily">serif</item>
+        <item name="android:textColor">@color/forest</item>
+    </style>
+    <style name="DateHeroTitle">
+        <item name="android:textSize">24sp</item>
+        <item name="android:fontFamily">serif</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+    <style name="DateTitle">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+    <style name="DateCountdown">
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/forest</item>
+    </style>
+    <style name="DateDetail">
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/muted</item>
+    </style>
+</resources>

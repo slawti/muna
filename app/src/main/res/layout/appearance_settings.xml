@@ -1,0 +1,28 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/settings_scroll"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:orientation="vertical" android:padding="20dp" android:focusableInTouchMode="true"
+        android:layout_width="match_parent" android:layout_height="wrap_content">
+        <TextView android:id="@+id/appearance_title" android:text="@string/appearance_title" android:textAppearance="@style/Heading"
+            android:accessibilityHeading="true" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/appearance_mode" style="@style/AppearanceSection" android:text="@string/appearance_mode" />
+        <RadioGroup android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <RadioButton android:id="@+id/mode_light" style="@style/AppearanceOption" android:text="@string/appearance_light" />
+            <RadioButton android:id="@+id/mode_dark" style="@style/AppearanceOption" android:text="@string/appearance_dark" />
+            <RadioButton android:id="@+id/mode_oled" style="@style/AppearanceOption" android:text="@string/appearance_oled" />
+        </RadioGroup>
+        <TextView android:id="@+id/appearance_accent" style="@style/AppearanceSection" android:text="@string/appearance_accent" />
+        <RadioGroup android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <RadioButton android:id="@+id/accent_forest" style="@style/AppearanceOption" android:text="@string/appearance_forest" />
+            <RadioButton android:id="@+id/accent_blue" style="@style/AppearanceOption" android:text="@string/appearance_blue" />
+            <RadioButton android:id="@+id/accent_plum" style="@style/AppearanceOption" android:text="@string/appearance_plum" />
+        </RadioGroup>
+        <TextView android:id="@+id/appearance_custom" style="@style/AppearanceSection" android:text="@string/appearance_custom" android:labelFor="@+id/accent_hex" />
+        <EditText android:id="@id/accent_hex" android:inputType="textCapCharacters|textNoSuggestions" android:selectAllOnFocus="true"
+            android:importantForAutofill="no" android:saveEnabled="false" android:imeOptions="actionDone|flagNoPersonalizedLearning"
+            android:minHeight="48dp" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/accent_preview" android:minHeight="40dp" android:gravity="center_vertical" android:drawablePadding="8dp"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/accent_apply" style="@style/PrimaryButton" android:text="@string/appearance_apply"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+    </LinearLayout>
+</ScrollView>

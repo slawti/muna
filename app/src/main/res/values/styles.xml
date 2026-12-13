@@ -1,5 +1,9 @@
 <resources>
-    <style name="Muna" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="MunaPlatform" parent="android:style/Theme.Material.Light.NoActionBar" />
+    <style name="Muna" parent="MunaPlatform">
+        <item name="android:windowSoftInputMode">adjustResize</item>
+        <item name="android:statusBarColor">@color/paper</item>
+        <item name="android:navigationBarColor">@color/paper</item>
         <item name="android:windowBackground">@color/paper</item>
         <item name="android:textColorPrimary">@color/ink</item>
         <item name="android:fontFamily">sans-serif</item>
@@ -9,11 +13,15 @@
         <item name="android:windowLightStatusBar">@bool/light_bars</item>
         <item name="android:windowLightNavigationBar">@bool/light_bars</item>
     </style>
-    <color name="paper">#FBFAF6</color>
-    <color name="ink">#292D29</color>
+    <color name="paper">#FFFFFF</color>
+    <color name="ink">#000000</color>
+    <color name="card_surface">#F5F6F5</color>
+    <color name="default_accent">#344B40</color>
     <color name="forest">#344B40</color>
     <color name="on_forest">#FFFFFF</color>
     <color name="muted">#56635C</color>
+    <color name="divider">#C8CEC5</color>
+    <color name="tab_fill">#DCE8DF</color>
     <bool name="light_bars">true</bool>
     <string name="locked">Muna is locked</string>
     <string name="unlock">Unlock Muna</string>
