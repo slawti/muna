@@ -3,7 +3,7 @@ package app.muna;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import javax.crypto.Cipher;
 import org.json.JSONArray;
@@ -14,6 +14,7 @@ final class VaultSession {
     private JSONArray records;
     private int[] projection;
     private int today;
+    private int minute;
     private byte[] document;
 
     VaultSession(File directory) { vault = new Vault(directory); }
@@ -44,7 +45,9 @@ final class VaultSession {
         byte[] data = vault.open(authenticated);
         byte[] converted = null;
         try {
-            int day = localDay();
+            LocalDateTime now = LocalDateTime.now();
+            int day = Math.toIntExact(now.toLocalDate().toEpochDay());
+            int at = now.toLocalTime().toSecondOfDay() / 60;
             int start = 0;
             while (start < data.length && Character.isWhitespace(data[start])) start++;
             if (start < data.length && data[start] == '[') {
@@ -52,13 +55,14 @@ final class VaultSession {
                 if (converted == null) throw new IOException("Invalid legacy vault");
             }
             byte[] current = converted == null ? data : converted;
-            int[] rows = validated(current, day);
+            int[] rows = validated(current, day, at);
             JSONArray loaded = new JSONObject(new String(current, StandardCharsets.UTF_8)).getJSONArray("records");
             if (converted != null && loaded.length() > 0) vault.save(converted);
             records = loaded;
             document = current;
             projection = rows;
             today = day;
+            minute = at;
         } finally {
             if (data != document) Arrays.fill(data, (byte)0);
             if (converted != null && converted != document) Arrays.fill(converted, (byte)0);
@@ -67,10 +71,12 @@ final class VaultSession {
 
     void update(long id, JSONObject replacement) throws Exception {
         if (!isOpen() || (id == -1 && replacement == null)) throw new IOException();
-        int day = localDay();
+        LocalDateTime now = LocalDateTime.now();
+        int day = Math.toIntExact(now.toLocalDate().toEpochDay());
+        int at = now.toLocalTime().toSecondOfDay() / 60;
         byte[] draft = replacement == null ? null : replacement.toString().getBytes(StandardCharsets.UTF_8);
         Rules.Change change;
-        try { change = Rules.edit(document, id, draft, day); }
+        try { change = Rules.edit(document, id, draft, day, at); }
         finally { if (draft != null) Arrays.fill(draft, (byte)0); }
         if (change == null) throw new IOException("Invalid edit");
         try {
@@ -88,24 +94,27 @@ final class VaultSession {
             records = next;
             projection = change.projection;
             today = day;
+            minute = at;
         } finally {
             if (change.data != document) Arrays.fill(change.data, (byte)0);
         }
     }
 
-    private static int localDay() { return Math.toIntExact(LocalDate.now().toEpochDay()); }
-
-    private static int[] validated(byte[] data, int day) throws IOException {
-        int[] rows = Rules.project(data, day);
+    private static int[] validated(byte[] data, int day, int at) throws IOException {
+        int[] rows = Rules.project(data, day, at);
         if (rows == null) throw new IOException("Invalid records");
         return rows;
     }
 
     void refreshDay() throws Exception {
-        int day = localDay();
-        if (today == day) return;
-        projection = validated(document, day);
+        LocalDateTime now = LocalDateTime.now();
+        int day = Math.toIntExact(now.toLocalDate().toEpochDay());
+        int at = now.toLocalTime().toSecondOfDay() / 60;
+        if (today == day && minute == at) return;
+        int[] rows = validated(document, day, at);
+        if (today != day || !Arrays.equals(rows, projection)) projection = rows;
         today = day;
+        minute = at;
     }
 
     JSONArray records() { return records; }

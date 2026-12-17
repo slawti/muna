@@ -20,6 +20,7 @@ pub extern "system" fn Java_app_muna_Rules_edit(
     id: i64,
     draft: JByteArray,
     today: i32,
+    minute: i32,
 ) -> jni::sys::jobject {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let bytes = read_bytes(&env, input)?;
@@ -28,7 +29,13 @@ pub extern "system" fn Java_app_muna_Rules_edit(
         } else {
             Some(read_bytes(&env, draft)?)
         };
-        let change = records::edit(&bytes, id, draft.as_ref().map(|b| b.as_slice()), today)?;
+        let change = records::edit_at(
+            &bytes,
+            id,
+            draft.as_ref().map(|b| b.as_slice()),
+            today,
+            minute,
+        )?;
         let data = Zeroizing::new(change.data);
         let rows = env
             .new_int_array(change.projection.len().try_into().ok()?)
@@ -78,10 +85,11 @@ pub extern "system" fn Java_app_muna_Rules_project(
     _class: JClass,
     input: JByteArray,
     today: i32,
+    minute: i32,
 ) -> jintArray {
     std::panic::catch_unwind(|| {
         let bytes = read_bytes(&env, input)?;
-        let rows = records::project(&bytes, today)?;
+        let rows = records::project_at(&bytes, today, minute)?;
         let result = env.new_int_array(rows.len().try_into().ok()?).ok()?;
         env.set_int_array_region(&result, 0, &rows).ok()?;
         Some(result.into_raw())

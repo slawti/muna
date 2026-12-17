@@ -18,6 +18,8 @@ struct Record<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     date: Option<Cow<'a, str>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    time: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     notes: Option<Cow<'a, str>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     birthday: Option<Option<Cow<'a, str>>>,
@@ -45,6 +47,7 @@ impl<'de> Visitor<'de> for Object {
                 "name" => &mut record.name,
                 "title" => &mut record.title,
                 "date" => &mut record.date,
+                "time" => &mut record.time,
                 "notes" => &mut record.notes,
                 "birthday" if record.birthday.is_none() => {
                     record.birthday = Some(map.next_value::<Option<Text>>()?.map(|v| v.0));
@@ -73,7 +76,24 @@ fn date(text: &str) -> Option<NaiveDate> {
     (value.to_string() == text).then_some(value)
 }
 
-struct Projection<'a, 'de>(NaiveDate, Option<i64>, Option<&'a mut Vec<Record<'de>>>);
+fn minute(text: &str) -> Option<i32> {
+    let [a, b, b':', c, d] = *text.as_bytes() else {
+        return None;
+    };
+    if ![a, b, c, d].iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    let hour = (a - b'0') * 10 + b - b'0';
+    let min = (c - b'0') * 10 + d - b'0';
+    (hour < 24 && min < 60).then_some(i32::from(hour) * 60 + i32::from(min))
+}
+
+struct Projection<'a, 'de>(
+    NaiveDate,
+    Option<i64>,
+    Option<&'a mut Vec<Record<'de>>>,
+    i32,
+);
 
 impl<'de> Visitor<'de> for Projection<'_, 'de> {
     type Value = Vec<i32>;
@@ -110,10 +130,10 @@ impl<'de> Visitor<'de> for Projection<'_, 'de> {
                 &record.name,
                 &record.title,
                 &record.date,
-                &record.notes,
+                &record.time,
                 &record.birthday,
             ) {
-                (Some(_), None, None, _, birthday) => {
+                (Some(_), None, None, None, birthday) => {
                     if self.2.is_none() {
                         result.push(index);
                     }
@@ -127,15 +147,22 @@ impl<'de> Visitor<'de> for Projection<'_, 'de> {
                                 today.ordinal() as i32,
                                 birthday.ordinal() as i32,
                             );
-                            home.push([!index, days]);
+                            home.push((!index, days, 1440));
                         }
                     }
                 }
-                (None, Some(_), Some(text), None, None) => {
+                (None, Some(_), Some(text), time, None) => {
+                    if self.1.is_none() && (time.is_some() || record.notes.is_some()) {
+                        return Err(invalid());
+                    }
+                    let at = match time {
+                        Some(t) => minute(t).ok_or_else(invalid)?,
+                        None => 1440,
+                    };
                     let event = date(text).ok_or_else(invalid)?;
                     if self.2.is_none() {
                         let days = crate::days_until(today.to_epoch_days(), event.to_epoch_days());
-                        home.push([index, i32::try_from(days).map_err(|_| invalid())?]);
+                        home.push((index, i32::try_from(days).map_err(|_| invalid())?, at));
                     }
                 }
                 _ => return Err(invalid()),
@@ -145,8 +172,25 @@ impl<'de> Visitor<'de> for Projection<'_, 'de> {
             }
         }
         result[0] = result.len() as i32 - 1;
-        home.sort_by_key(|&[_, days]| (days < 0, days.unsigned_abs()));
-        result.extend(home.into_iter().flatten());
+        let past = |days, at| days < 0 || (days == 0 && at <= self.3);
+        home.sort_by_key(|&(_, days, at)| {
+            if past(days, at) {
+                (true, -days, -at)
+            } else {
+                (false, days, at)
+            }
+        });
+        // Negative days mark Past, including elapsed times on the current day.
+        result.extend(home.into_iter().flat_map(|(index, days, at)| {
+            [
+                index,
+                if days == 0 && past(days, at) {
+                    -1
+                } else {
+                    days
+                },
+            ]
+        }));
         Ok(result)
     }
 }
@@ -166,7 +210,11 @@ fn legacy(json: &[u8]) -> bool {
 
 /// Contact count and indices, then Home pairs of (date index or !contact index, days).
 pub fn project(json: &[u8], today: i32) -> Option<Vec<i32>> {
-    if json.len() > MAX_BYTES {
+    project_at(json, today, 0)
+}
+
+pub fn project_at(json: &[u8], today: i32, now: i32) -> Option<Vec<i32>> {
+    if json.len() > MAX_BYTES || !(0..1440).contains(&now) {
         return None;
     }
     let (array, next) = if legacy(json) {
@@ -183,7 +231,12 @@ pub fn project(json: &[u8], today: i32) -> Option<Vec<i32>> {
     };
     let mut input = serde_json::Deserializer::from_slice(array);
     let result = input
-        .deserialize_seq(Projection(NaiveDate::from_epoch_days(today)?, next, None))
+        .deserialize_seq(Projection(
+            NaiveDate::from_epoch_days(today)?,
+            next,
+            None,
+            now,
+        ))
         .ok()?;
     input.end().ok()?;
     Some(result)
@@ -217,7 +270,7 @@ pub struct Change {
 }
 
 /// A draft has no ID. -1 adds it; a missing draft deletes an existing ID.
-pub fn edit(json: &[u8], id: i64, draft: Option<&[u8]>, today: i32) -> Option<Change> {
+pub fn edit_at(json: &[u8], id: i64, draft: Option<&[u8]>, today: i32, now: i32) -> Option<Change> {
     if json.len() > MAX_BYTES || draft.is_some_and(|b| b.len() > MAX_BYTES) {
         return None;
     }
@@ -234,6 +287,7 @@ pub fn edit(json: &[u8], id: i64, draft: Option<&[u8]>, today: i32) -> Option<Ch
             NaiveDate::from_epoch_days(today)?,
             Some(next),
             Some(&mut rows),
+            now,
         ))
         .ok()?;
     let assigned = if id == -1 { next } else { id };
@@ -268,7 +322,7 @@ pub fn edit(json: &[u8], id: i64, draft: Option<&[u8]>, today: i32) -> Option<Ch
         }
     }
     let data = encode(&rows, next)?;
-    let projection = project(&data, today)?;
+    let projection = project_at(&data, today, now)?;
     Some(Change {
         data,
         projection,
@@ -280,6 +334,35 @@ pub fn edit(json: &[u8], id: i64, draft: Option<&[u8]>, today: i32) -> Option<Ch
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn edit(json: &[u8], id: i64, draft: Option<&[u8]>, today: i32) -> Option<Change> {
+        edit_at(json, id, draft, today, 0)
+    }
+
+    #[test]
+    fn local_minute_boundaries_and_private_notes() {
+        let data = br#"{"version":2,"nextId":4,"records":[{"id":1,"title":"A","date":"1970-01-01"},{"id":2,"title":"B","date":"1970-01-01","time":"14:00"},{"id":3,"title":"C","date":"1970-01-01","time":"09:00","notes":"private"}]}"#;
+        assert_eq!(project_at(data, 0, 539).unwrap(), [0, 2, 0, 1, 0, 0, 0]);
+        assert_eq!(project_at(data, 0, 540).unwrap(), [0, 1, 0, 0, 0, 2, -1]);
+        assert_eq!(project_at(data, 0, 1439).unwrap(), [0, 0, 0, 1, -1, 2, -1]);
+        assert_eq!(project_at(data, 1, 0).unwrap(), [0, 0, -1, 1, -1, 2, -1]);
+        let changed = edit_at(
+            data,
+            2,
+            Some(br#"{"title":"B","date":"1970-01-01"}"#),
+            0,
+            840,
+        )
+        .unwrap();
+        assert_eq!(changed.projection, [0, 0, 0, 1, 0, 2, -1]);
+        assert!(std::str::from_utf8(&changed.data)
+            .unwrap()
+            .contains("private"));
+        for bad in ["24:00", "9:00", "09:60", "00:00:00", "-1:30"] {
+            assert!(minute(bad).is_none());
+        }
+        assert!(edit(data, -1, Some(br#"{"name":"A","time":"09:00"}"#), 0).is_none());
+    }
 
     #[test]
     fn edits_follow_ids_and_preserve_other_fields() {

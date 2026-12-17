@@ -128,7 +128,17 @@ final class Migration {
         VaultSession verified = reopen();
         assert verified.records().getJSONObject(1).getString("name").equals("Retry");
         assert verified.records().getJSONObject(1).getLong("id") == 3;
+        JSONObject date = new JSONObject().put("title", "Test").put("date", "2026-12-17");
+        verified.update(-1, date);
+        verified.update(4, date.put("time", "09:00").put("notes", "private"));
+        mustFail(() -> verified.update(4, new JSONObject(date.toString()).put("time", "25:60")));
         verified.close();
+        VaultSession timed = reopen();
+        assert timed.records().length() == 3;
+        assert timed.records().getJSONObject(2).getString("time").equals("09:00");
+        assert timed.records().getJSONObject(2).getString("notes").equals("private");
+        timed.update(4, null);
+        timed.close();
         backgroundWrites();
         byte[] damaged = Files.readAllBytes(file);
         damaged[damaged.length - 1] ^= 1;

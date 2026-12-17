@@ -4,9 +4,9 @@ final class Rules {
     static { System.loadLibrary("muna_core"); }
 
     // Contact count and indices, then Home (source, days) pairs. Birthdays use ~source.
-    static native int[] project(byte[] records, int today);
+    static native int[] project(byte[] records, int today, int minute);
     static native byte[] migrate(byte[] records, int today);
-    static native Change edit(byte[] document, long id, byte[] draft, int today);
+    static native Change edit(byte[] document, long id, byte[] draft, int today, int minute);
 
     static final class Change {
         final byte[] data;
