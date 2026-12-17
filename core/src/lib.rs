@@ -1,3 +1,4 @@
+pub mod backup;
 pub mod records;
 
 use jni::objects::{JByteArray, JClass, JValue};
@@ -93,6 +94,45 @@ pub extern "system" fn Java_app_muna_Rules_project(
         let result = env.new_int_array(rows.len().try_into().ok()?).ok()?;
         env.set_int_array_region(&result, 0, &rows).ok()?;
         Some(result.into_raw())
+    })
+    .ok()
+    .flatten()
+    .unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_app_muna_Backup_seal(
+    env: JNIEnv,
+    _class: JClass,
+    document: JByteArray,
+    password: JByteArray,
+) -> jni::sys::jbyteArray {
+    std::panic::catch_unwind(|| {
+        let data = read_bytes(&env, document)?;
+        let password = read_bytes(&env, password)?;
+        let sealed = Zeroizing::new(backup::seal(&data, &password)?);
+        Some(env.byte_array_from_slice(&sealed).ok()?.into_raw())
+    })
+    .ok()
+    .flatten()
+    .unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_app_muna_Backup_open(
+    env: JNIEnv,
+    _class: JClass,
+    file: JByteArray,
+    password: JByteArray,
+) -> jni::sys::jbyteArray {
+    std::panic::catch_unwind(|| {
+        if file.is_null() || env.get_array_length(&file).ok()? as usize > backup::MAX_FILE {
+            return None;
+        }
+        let bytes = Zeroizing::new(env.convert_byte_array(file).ok()?);
+        let password = read_bytes(&env, password)?;
+        let data = Zeroizing::new(backup::open(&bytes, &password)?);
+        Some(env.byte_array_from_slice(&data).ok()?.into_raw())
     })
     .ok()
     .flatten()
