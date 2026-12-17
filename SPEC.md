@@ -7,6 +7,21 @@
 - Completing the final split day returns to the first. Retrying the same completion cannot advance twice. Editing a template never changes past logs.
 - A backup opens on another device using its password. Wrong passwords, damaged files, cancellation and interrupted writes must leave the existing vault intact. Replacing existing data requires a confirmed product decision.
 
+## Foundation acceptance checks
+
+### Automated checks
+
+- Run the Rust tests on a host and build the Android debug APK. Preserve date ordering, leap-day recurrence, Past, contact-only notes and workout wraparound.
+- Open synthetic legacy records containing duplicate names and dates. Migrate, save and reopen twice. IDs stay unique and stable. Editing one record after reordering changes only that record. Each birthday appears once.
+- Reject malformed records, duplicate IDs and unsupported versions without overwriting input. Simulate failed writes and interruption before and after replacement. Reopening returns the complete old or new state. Retrying migration creates no duplicates.
+- Submit two edits in succession. Both persist in order. Lock with a write pending, then unlock again. No stale result updates the UI or overwrites the newer session. Check cancellation and commit outcomes separately.
+- Compare deterministic results on all [benchmark datasets](PERFORMANCE.md). Record timings and memory where measurable, missing evidence and the storage decision. Verify bulk processing and file writes stay off the UI thread.
+
+### User checks on Pixel 8a
+
+- Use isolated synthetic data for migration and failure testing. Confirm authentication, retained dates and notes, contact edits and persistence after restart. Never use the personal vault for destructive tests.
+- Check scrolling, tab changes and save responsiveness with a large dataset. Lock during an edit and verify immediate privacy, then unlock and check the last committed state. Repeat the one-minute background check.
+
 ## Milestone 4 acceptance checks
 
 ### Home and privacy

@@ -1,4 +1,14 @@
-# Secure date flow
+# Muna progress
+
+**Next: architecture and performance foundation**, before the Home and Settings redesign. See [PLAN.md](PLAN.md) for the ordered checklist.
+
+## Foundation status
+
+- Documentation complete: [architecture](ARCHITECTURE.md), [security](SECURITY.md), [performance](PERFORMANCE.md) and [acceptance checks](SPEC.md#foundation-acceptance-checks).
+- Implementation has not started. No baseline measurements or database selection yet. First resolve the Windows Rust linker issue and establish automated regression tests against the Contacts build.
+- Earlier emulator results below are historical. All new manual device checks belong to the user on their Pixel 8a.
+
+## Secure date flow
 
 The debug APK builds with the Rust countdown library for four Android ABIs. Home accepts a name and local date, sorts upcoming dates, and separates past entries. Android Keystore protects the vault key with per-use system authentication. The app writes AES-GCM ciphertext to app-private, backup-excluded storage.
 

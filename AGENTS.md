@@ -2,7 +2,9 @@
 
 Keep Android UI in `app/`, palette and typography in resources, and calendar and workout rules in `core/`. Pass local calendar dates to rules, never elapsed-hour approximations. Do not use plaintext placeholder storage or a bypass unlock. Track device evidence separately from build results.
 
-Before UI work, read [DESIGN.md](DESIGN.md) and reuse shared resources and controls. Record approved design changes there, milestones in [PLAN.md](PLAN.md), acceptance checks in [SPEC.md](SPEC.md), and actual results in [PROGRESS.md](PROGRESS.md).
+Start with [PLAN.md](PLAN.md) and [PROGRESS.md](PROGRESS.md). Read [ARCHITECTURE.md](ARCHITECTURE.md) and [SECURITY.md](SECURITY.md) before implementation. Default to Rust for new business rules. Keep native Android UI, authentication and Keystore integration. Preserve existing vaults through incremental, tested changes.
+
+Use [PERFORMANCE.md](PERFORMANCE.md) for reproducible measurements and [DESIGN.md](DESIGN.md) for shared UI controls. Keep these guides current as decisions change. Record acceptance checks in [SPEC.md](SPEC.md) and measured results in [PROGRESS.md](PROGRESS.md). Keep targets distinct from verified results.
 
 Verified PowerShell commands from this directory:
 

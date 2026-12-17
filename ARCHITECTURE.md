@@ -1,0 +1,36 @@
+# Muna architecture
+
+Use Rust by default for new business rules and native Android for the interface and operating system integration. Choose each language by responsibility. There is no Rust percentage target. Move existing behavior incrementally, with tests at each step.
+
+## Current implementation
+
+- [Rust core](core/src/lib.rs) calculates local day differences, annual birthdays and workout split rotation. Workout tracking remains planned.
+- [MainActivity](app/src/main/java/app/muna/MainActivity.java) coordinates authentication, lifecycle, navigation, JSON updates and screen refreshes. [Vault](app/src/main/java/app/muna/Vault.java) handles Android Keystore, encryption and atomic file replacement.
+- Dates and contacts share one encrypted JSON array. Contact edits use array positions. Home derives birthdays from contacts. [DateList](app/src/main/java/app/muna/DateList.java) calls Rust per dated row through the Java Native Interface (JNI). Home and Contacts rebuild lists after writes.
+
+## Target responsibilities
+
+| Module | Owns |
+| --- | --- |
+| Android UI (`app/`) | Screens, navigation, themes, accessibility, animations, localized formatting and reusable controls. |
+| Android platform (`app/`) | Lifecycle, system authentication, Keystore, device clock and time zone, app-private files and any future notifications. |
+| Vault session | One owner for unlock state, work ordering, durable writes, locking and error handling. Keep key use close to platform cryptography. |
+| JNI adapter | Translate validated, bounded requests and results between Java and Rust. Keep Android types out of business rules. |
+| Rust core (`core/`) | Record validation, identity, calendar and contact rules, sorting, search, workout history and statistics. Future portable backup parsing and format rules belong here. |
+
+Keep the activity focused on lifecycle and UI events. Add modules when behavior needs them. Keep portable rules usable in host tests without Android. Avoid parallel Java and Rust implementations of the same rule.
+
+## How an edit should work
+
+1. The UI submits a change by stable record ID. A birthday refers to its owning contact. Never persist a second birthday entry. Keep private notes out of Home results.
+2. The current unlocked session serializes changes against the latest committed state. The core validates each change. Pass explicit local dates and clock inputs for deterministic rules, including leap days and time-zone changes.
+3. Run parsing, bulk calculations, encryption and disk work off the UI thread. Return only the fields the screen needs. Batch JNI calls by operation when measurements justify it. Include marshalling and copying in comparisons.
+4. Publish changes after durable success. Update affected rows by ID and preserve scroll position. A failure leaves the last committed state available. Ignore callbacks from expired sessions, including after a fresh unlock.
+
+## Storage evolution
+
+First separate persistence from the activity while retaining the existing encrypted files. Introduce an explicit schema version and stable IDs with a tested legacy reader. Preserve distinct records with identical names and dates. Keep schema changes separate from key or encryption format changes.
+
+Compare whole-vault writes with established encrypted transactional storage using [PERFORMANCE.md](PERFORMANCE.md). Consider indexed queries, per-record updates, migration safety, dependency maintenance, APK size and support for all shipped Android architectures. Record the decision and evidence before adopting a database. No replacement has been selected.
+
+See [SECURITY.md](SECURITY.md) for failure handling and [PLAN.md](PLAN.md) for sequencing.
