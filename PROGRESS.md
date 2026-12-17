@@ -1,12 +1,12 @@
 # Muna progress
 
-**Milestone 6 verified on Pixel 8a.** Large-vault saves, frame delays and peak memory still unmeasured. See [PLAN.md](PLAN.md).
+**Milestone 7 in verification.** Adaptive motion and calendar spacing are user-verified on Pixel 8a. Large-vault saves, frame delays, peak memory and several backup edge cases remain unmeasured or unitemized. See [PLAN.md](PLAN.md).
 
 ## Milestone 7 — adaptive refresh (2026-12-17)
 
-Added per-view high frame rate requests for Android 15+. Debug APK built and 27 Rust tests passed. Installed and checksum verified on Pixel 8a (Android 17, API 37). User reported smooth motion. Frame timing, idle and Battery Saver checks pending. See [adaptive refresh checks](PERFORMANCE.md#adaptive-refresh-checks).
+Added per-view high frame rate requests for Android 15+. Debug APK built and 27 Rust tests passed. Installed and checksum verified on Pixel 8a (Android 17, API 37). User confirmed scrolling and motion feel smooth. Frame timing, idle and Battery Saver checks remain pending. See [adaptive refresh checks](PERFORMANCE.md#adaptive-refresh-checks).
 
-User reported touching calendar outlines. Inset each day background by 2dp while preserving full cell tap targets. Pixel visual check pending.
+User reported touching calendar outlines. Inset each day background by 2dp while preserving full cell tap targets. User confirmed the fix works on Pixel 8a. Latest pushed commit: `1558f97`.
 
 ## Milestone 6 (2026-12-17)
 

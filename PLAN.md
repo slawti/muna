@@ -1,6 +1,6 @@
 # Muna milestones
 
-**Milestone 6 complete on Pixel 8a.** Backup export/restore verified by the user. Device performance measurements remain in [PROGRESS.md](PROGRESS.md).
+**Milestone 7 in verification.** Backup export/restore and calendar spacing are user-verified on Pixel 8a. Device performance measurements and remaining edge-case checks remain in [PROGRESS.md](PROGRESS.md).
 
 1. Establish the native Android shell, separate theme resources, draft bookmark mark, project documents, and Rust rule crate.
 2. Deliver one secure round trip: unlock, add date, close, reopen, unlock, see the countdown. Verify failed authentication, background timeout, phone lock, and recent-app privacy.
@@ -24,6 +24,17 @@ Work in small, independently verified steps. Preserve the existing Contacts buil
 - [x] Build: compare host measurements and document the storage decision. Keep encrypted files pending Pixel save and memory measurements. Require separate approval before replacing the storage engine.
 - [x] Build: run automated checks, build the debug APK and record the user's Pixel 8a functional results separately.
 - [ ] Measure large-vault save times, frame delays and memory on the Pixel 8a using the [device checklist](PERFORMANCE.md#pixel-8a-timing-checklist-user-run).
+
+### Milestone 7 verification queue
+
+- [x] Install latest adaptive-refresh build on Pixel 8a and verify APK checksum.
+- [x] User confirms scrolling and motion feel smooth.
+- [x] Fix and verify calendar day-outline spacing.
+- [ ] Measure large-vault saves, frame timing, missed frames and peak memory.
+- [ ] Compare Smooth Display on/off and Battery Saver behavior; check idle frame activity.
+- [ ] Itemize wrong-password, damaged-file, cancellation and lock-mid-flow backup checks.
+- [ ] Verify cross-device or fresh-install restore.
+- [ ] Verify TalkBack, 200% font scale, all themes and large-list accessibility.
 
 ## Milestone 4 — Home, editors and Settings
 

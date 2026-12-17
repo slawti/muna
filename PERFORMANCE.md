@@ -1,5 +1,9 @@
 # Muna performance plan
 
+## Current status
+
+Adaptive high-refresh requests are implemented and user-confirmed smooth on Pixel 8a. Actual app frame timing, missed frames, idle activity, large-vault performance and memory remain unmeasured.
+
 ## Baseline first
 
 The [Rust baseline](PROGRESS.md#rust-host-baseline) covers countdown and recurrence. Android measurements remain pending. Vault work now runs on a serial worker. Remaining costs include whole-document encryption, staged file verification, queue delays and rebuilding every view on the UI thread.
