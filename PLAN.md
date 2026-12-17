@@ -6,7 +6,7 @@
 2. Deliver one secure round trip: unlock, add date, close, reopen, unlock, see the countdown. Verify failed authentication, background timeout, phone lock, and recent-app privacy.
 3. Add Home, Contacts, Workout and Settings tabs with retained position. Implement contact-owned recurring dates, personal notes, Past, and confirmed deletion.
 4. After the foundation phase, redesign Home, editors and Settings using [DESIGN.md](DESIGN.md).
-5. Edit and reorder workout splits and exercises; record optional actuals. Keep history independent of template edits and finish retries.
+5. Edit and reorder workout splits and exercises; record optional actuals. Keep history independent of template edits and finish retries. **Deferred by the user (2026-12-17); revisit later.**
 6. Export and restore a portable, authenticated, password-encrypted backup. Confirm replacement semantics before enabling destructive restore.
 7. Verify offline operation, accessibility, themes, responsiveness, encryption, and cross-device restore on Android hardware. Notifications are undecided; food tracking is out of scope.
 
