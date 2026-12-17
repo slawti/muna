@@ -1,0 +1,21 @@
+<resources>
+    <color name="destructive">#B4232D</color>
+    <string name="editor_date">Date</string>
+    <string name="editor_edit_date">Edit date</string>
+    <string name="editor_birthday">Birthday</string>
+    <string name="editor_time">Time</string>
+    <string name="editor_add_time">Add time</string>
+    <string name="editor_remove_time">Remove time</string>
+    <string name="editor_delete_date">Delete date</string>
+    <string name="editor_confirm_date">Delete %1$s and its private notes?</string>
+    <string name="editor_confirm_birthday">Remove the birthday for %1$s? The contact and notes will stay.</string>
+    <string name="editor_prev">Previous month</string>
+    <string name="editor_next">Next month</string>
+    <string name="editor_year">Year</string>
+    <string name="editor_go">Go</string>
+    <string name="editor_hour">Hour</string>
+    <string name="editor_minute">Minute</string>
+    <string name="editor_range">Enter %1$d–%2$d</string>
+    <string name="editor_today">Today, %1$s</string>
+    <string name="editor_expand">Expand</string>
+</resources>
