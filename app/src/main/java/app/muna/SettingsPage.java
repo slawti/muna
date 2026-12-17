@@ -23,6 +23,7 @@ final class SettingsPage extends ScrollView {
 
     SettingsPage(MainActivity activity, ViewGroup tabs, boolean restoringAppearance) {
         super(tabs.getContext());
+        Motion.preferHighRate(this);
         this.activity = activity;
         this.tabs = tabs;
         palette = Appearance.read(getContext());

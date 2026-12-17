@@ -26,6 +26,7 @@ final class TabShell {
         ViewGroup pages = activity.findViewById(R.id.pages);
         ViewGroup tabs = activity.findViewById(R.id.tab_bar);
         View highlight = activity.findViewById(R.id.tab_highlight);
+        Motion.preferHighRate(highlight);
         Appearance palette = Appearance.read(tabs.getContext());
         activity.findViewById(R.id.tab_surface).setBackgroundColor(palette.surface);
         activity.findViewById(R.id.tab_divider).setBackgroundColor(palette.outline);

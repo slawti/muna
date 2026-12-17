@@ -1,5 +1,7 @@
 package app.muna;
 
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.InsetDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -123,8 +125,13 @@ final class PickerCalendar {
             if (!day.isEnabled()) day.setAlpha(.45f);
             day.setSelected(date.equals(selected));
             sheet.style(day, day.isSelected(), date.equals(today));
+            // Space the outlines while keeping the whole cell tappable.
+            Drawable background = day.getBackground();
+            day.setBackground(null);
+            day.setBackground(new InsetDrawable(background, sheet.dp(2)));
             if (day.isSelected() && android.animation.ValueAnimator.areAnimatorsEnabled()) {
                 day.setAlpha(.6f);
+                Motion.preferHighRate(day);
                 day.animate().alpha(1).setDuration(180).start();
             }
             cell(week, day);

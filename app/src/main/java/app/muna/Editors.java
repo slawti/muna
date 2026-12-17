@@ -236,6 +236,7 @@ final class Editors {
         final Button expand;
 
         Sheet(String title) {
+            Motion.preferHighRate(scroll);
             dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));

@@ -34,6 +34,12 @@ Run the [calendar benchmark](PROGRESS.md#rust-host-baseline) separately from the
 3. Warm up Home → Contacts → Home and a note edit five times. Measure 30 repetitions of each. Time tap to first updated frame. Trace file sync separately where visible. Scroll the same list for ten seconds and count missed frames. Report median and p95 per action, with any unavailable measurements marked.
 4. Lock during a save. Check immediate privacy, unlock and verify the last committed state. Background for over one minute and verify authentication is required. Keep traces private and report aggregate results only.
 
+### Adaptive refresh checks
+
+On Android 15 and later, [Motion](app/src/main/java/app/muna/Motion.java) requests Android's high frame rate category on scrolling and animated views. Android controls the actual rate. Earlier versions keep platform defaults.
+
+With Smooth Display enabled and Battery Saver off, trace Home and Contacts flings, Settings scrolling, tab transitions, sheet opening and calendar selection. Include ten seconds at rest. Check FrameTimeline for missed deadlines and actual presentation intervals during motion. The refresh overlay shows display Hz; use frame data to measure app FPS. Repeat with Smooth Display off and separately with Battery Saver on. Restore the original settings.
+
 ## Decisions from results
 
 - Keep blocking work off the UI thread. Measure queue delay and commit time separately. Never trade authentication, encryption or durable writes for speed.

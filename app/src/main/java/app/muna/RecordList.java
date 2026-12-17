@@ -26,6 +26,7 @@ abstract class RecordList extends BaseAdapter {
     private JSONArray records;
 
     RecordList(ListView list) {
+        Motion.preferHighRate(list);
         context = list.getContext();
         palette = Appearance.read(context);
         locale = list.getResources().getConfiguration().getLocales().get(0);

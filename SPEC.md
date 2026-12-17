@@ -1,5 +1,13 @@
 # Muna acceptance examples
 
+## Milestone 7 motion checks
+
+- On Pixel 8a, check scrolling, tab transitions, editor sheets and calendar selection with Smooth Display on and off. Verify Battery Saver can limit refresh and idle screens stop producing continuous frames. Record frame timing per [PERFORMANCE.md](PERFORMANCE.md#adaptive-refresh-checks).
+
+## Core behavior
+
+- Open date and birthday calendars. Select a day beside today. Check for visible gaps between outlines in both directions, including the selected and today outlines. Verify all seven columns align with their weekday labels.
+
 - On a cold start the app shows no personal information. Cancelling or failing system authentication leaves the vault closed. A phone lock or one minute in the background requires authentication again.
 - After unlock, saving a date and restarting must show the same date after the next unlock. No plaintext records, keys beside records, personal logs, network permission, automatic vault backups, or recent-app previews.
 - At 23:59 on December 31, January 1 is one local day away. At midnight it becomes Today. A one-time entry moves to Past the following day. Sort upcoming dates soonest first.
