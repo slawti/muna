@@ -34,4 +34,16 @@ Backup and restore are not implemented; losing the device key loses access to sa
 - The debug APK built and installed in place on the Pixel 8a. A cold launch succeeded. Physical-device checks beyond launch are pending for this build.
 - On the API 35 emulator at 200% font size, the upgrade retained previously saved dates. Light, Dark, and OLED black were selectable in Settings. A preset applied immediately; a malformed custom color disabled Apply, and a valid hex color produced a preview.
 - OLED mode and the custom accent persisted across force-stop and PIN unlock. The locked UI contained neither tabs nor dates. Scrolled Home returned to the same past entry after switching tabs, including with system animations disabled.
-- Motion smoothness, OLED appearance on the physical panel, and TalkBack were not assessed.
+- The user confirmed verification of the appearance build. Individual device checks were not itemized.
+
+## Contacts build
+
+- `:app:assembleDebug` and `cargo check --tests --manifest-path core/Cargo.toml` passed. Host tests could not link without `link.exe`.
+- Android 15 emulator (API 35, x86_64): all five Rust tests passed, including year rollover, February 29 and March 1.
+- Saved a contact with a birthday today and a private note. Home showed Today and one birthday without the note. Renaming the contact updated that same countdown.
+- A cold restart showed only the lock screen. PIN unlock restored the birthday and the note remained on Contacts. Cancelling deletion preserved the contact. Confirming deletion removed both contact and countdown.
+- Pixel 8a: in-place installation succeeded. The user confirmed the Contacts build works. Individual checks and TalkBack results were not reported.
+
+## Home and Settings redesign
+
+- Recorded the selected behavior in [SPEC.md](SPEC.md), shared style in [DESIGN.md](DESIGN.md) and remaining work in [PLAN.md](PLAN.md). Documentation only; implementation awaits approval.

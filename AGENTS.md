@@ -2,6 +2,8 @@
 
 Keep Android UI in `app/`, palette and typography in resources, and calendar and workout rules in `core/`. Pass local calendar dates to rules, never elapsed-hour approximations. Do not use plaintext placeholder storage or a bypass unlock. Track device evidence separately from build results.
 
+Before UI work, read [DESIGN.md](DESIGN.md) and reuse shared resources and controls. Record approved design changes there, milestones in [PLAN.md](PLAN.md), acceptance checks in [SPEC.md](SPEC.md), and actual results in [PROGRESS.md](PROGRESS.md).
+
 Verified PowerShell commands from this directory:
 
 ```powershell
@@ -11,4 +13,17 @@ rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-and
 cargo check --tests --manifest-path core/Cargo.toml
 ```
 
-Run `cargo test --manifest-path core/Cargo.toml` on a host with a working Rust linker. For device checks follow `SPEC.md`; record observed results in `PROGRESS.md`.
+## Testing rule for all agents
+
+- Never start or use an emulator for testing. The user handles all manual testing on their Pixel 8a.
+- For code changes, write or update automated tests, run local checks, and build the debug APK. Run `cargo test --manifest-path core/Cargo.toml` on a host with a working Rust linker. Report any blocked tests.
+- After each app change, provide a short Pixel 8a checklist based on `SPEC.md`. Record device results in `PROGRESS.md` only after the user reports them.
+
+## Goal-driven development
+
+Give Build a goal in plain language. Build is the user's point of contact and owns the result.
+
+1. **Agree on the outcome.** Inspect the repo read-only, then propose tasks, owners, and observable acceptance checks. Wait for the user's approval before making edits or assigning implementation.
+2. **Route by difficulty and risk.** Use Explore for read-only searches and test discovery. Use General for well-defined implementation and tests. Build handles ambiguous decisions, authentication, vault changes, and work that could lose user data. Use each role's configured model. For a tiny task, Build can do it directly.
+3. **Carry out the approved plan.** Give each worker its scope, relevant paths, and expected result. Parallelize independent tasks with one writer per file. Workers return findings or changes to Build without committing or pushing. Ask the user again if scope changes or a product decision is needed.
+4. **Verify and report.** Build inspects the combined diff and runs the agreed local checks itself. Report what passed, failed, or remains untested; distinguish local results from the user's Pixel 8a observations. Commit only after relevant tests pass and the user approves the commit. Obtain explicit permission to push.
