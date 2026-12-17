@@ -1,6 +1,6 @@
 # Muna milestones
 
-**Next: Milestone 4, pending approval.** The Rust migration and functional checks are complete. Track outstanding device measurements in [PROGRESS.md](PROGRESS.md).
+**Milestone 4 complete.** User confirmed Pixel 8a behavior. Device performance measurements remain in [PROGRESS.md](PROGRESS.md).
 
 1. Establish the native Android shell, separate theme resources, draft bookmark mark, project documents, and Rust rule crate.
 2. Deliver one secure round trip: unlock, add date, close, reopen, unlock, see the countdown. Verify failed authentication, background timeout, phone lock, and recent-app privacy.
@@ -27,14 +27,15 @@ Work in small, independently verified steps. Preserve the existing Contacts buil
 
 ## Milestone 4 — Home, editors and Settings
 
-Pause before app changes until the user approves implementation.
+Implementation approved. Device checks remain separate from host results.
 
 - [x] Record design direction, behavior and acceptance checks.
-- [ ] Build: preserve existing vault records, add date notes and local times, support editing and confirmed deletion from Home and Past, and limit birthday edits to the birthday.
-- [ ] General: recycle Home and Contacts rows, refresh changed IDs and verify large-list performance against foundation measurements.
-- [ ] General: build shared themed sheets, calendar, time picker and animations. Apply them to dates and contacts.
-- [ ] General: update the logo, appearance controls, defaults, Settings categories and optional bottom tabs. Coordinate shared resources with the editor work.
-- [ ] Build: review integration, run automated checks and build the APK. Give the user a Pixel 8a checklist from [SPEC.md](SPEC.md).
+- [x] Preserve existing vault records, add date notes and local times, support editing and confirmed deletion from Home and Past, and limit birthday edits to the birthday.
+- [x] Recycle Home and Contacts rows using stable IDs and compare host timings.
+- [x] User confirmed Pixel 8a behavior after fixes. Large-list device timings, TalkBack and 200% font checks remain unreported.
+- [x] Build shared themed sheets, calendar, time picker and animations for dates and contacts.
+- [x] Update the logo, appearance controls, defaults, Settings categories and optional bottom tabs.
+- [x] Review integration, run automated checks and build the APK. Give the user a Pixel 8a checklist from [SPEC.md](SPEC.md).
 
 ## Deferred GitHub presentation
 

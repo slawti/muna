@@ -1,6 +1,20 @@
 # Muna progress
 
-**Rust migration complete.** The next design milestone awaits approval. Outstanding measurements: large-vault saves, frame delays and peak memory on the Pixel 8a. See [PLAN.md](PLAN.md).
+**Milestone 4 verified on Pixel 8a.** Large-vault saves, frame delays and peak memory still unmeasured. See [PLAN.md](PLAN.md).
+
+## Milestone 4 (2026-12-17)
+
+17 Rust tests, GNU check, formatting, encrypted JVM migration/retry/reopen tests including local time and date notes, ListRowsTest (10,000 rows), SettingsColorTest and four-ABI assembleDebug passed. Run the two Java assertion tests with `java -ea` after compiling them alongside ListRows.java and SettingsColor.java. No device results yet. Follow [SPEC.md](SPEC.md#milestone-4-acceptance-checks).
+
+Desktop JNI benchmark below, version 2 edit median/p95 ms: 100 records 0.40/1.05, 1,000 records 2.96/3.96, 10,000 records 41.58/52.38 (foundation 40.18/44.36). Legacy batch median at 10,000: 7.30 ms. Android rendering and encrypted storage excluded. List adapters refresh visible rows after writes using stable IDs.
+
+Install in place. Earlier readers reject dates containing the new optional time or notes fields. Do not downgrade, uninstall or clear storage.
+
+### Pixel-reported fixes (2026-12-17)
+
+User reported: calendar days missing or misplaced in some months; delete confirmation showed an Expand action and reused the delete button position; Settings tab kept the last category open. Fixed: calendar rows now use equal-weight columns without horizontal scrolling; confirmation is a centered sheet with a red destructive button, separate Cancel below and no Expand; tapping the Settings tab returns to the category list. Rebuilt and installed in place. Layout fixes have no headless test seam; device recheck pending.
+
+Pixel 8a (user-reported): after the fixes, the user confirmed everything works. Individual checks were not itemized; TalkBack, 200% font and large-vault timings remain unreported.
 
 ## Foundation status
 
