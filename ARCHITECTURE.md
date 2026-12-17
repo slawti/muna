@@ -4,9 +4,10 @@ Use Rust by default for new business rules and native Android for the interface 
 
 ## Current implementation
 
-- [Rust core](core/src/lib.rs) calculates local day differences, annual birthdays and workout split rotation. Workout tracking remains planned.
-- [MainActivity](app/src/main/java/app/muna/MainActivity.java) coordinates authentication, lifecycle, navigation, JSON updates and screen refreshes. [Vault](app/src/main/java/app/muna/Vault.java) handles Android Keystore, encryption and atomic file replacement.
-- Dates and contacts share one encrypted JSON array. Contact edits use array positions. Home derives birthdays from contacts. [DateList](app/src/main/java/app/muna/DateList.java) calls Rust per dated row through the Java Native Interface (JNI). Home and Contacts rebuild lists after writes.
+- [Rust core](core/src/lib.rs) calculates local day differences, annual birthdays and workout split rotation. [Rules.java](app/src/main/java/app/muna/Rules.java) exposes the JNI calls for migration, ordered results and record edits. Workout tracking remains planned.
+- [MainActivity](app/src/main/java/app/muna/MainActivity.java) coordinates authentication, lifecycle, navigation and screen refreshes. [VaultSession](app/src/main/java/app/muna/VaultSession.java) owns unlocked records and publishes edits after [Vault](app/src/main/java/app/muna/Vault.java) completes encrypted atomic replacement.
+- Dates and contacts share an encrypted version 2 document with `records` and a monotonic `nextId`. [Rust](core/src/records.rs) validates and converts legacy arrays. Contact edits and deletes use stable IDs. Array positions are local to each render. Android formats dates and rebuilds views after writes.
+- [VaultWork](app/src/main/java/app/muna/VaultWork.java) serializes vault operations across activity recreation. Lock drops the UI snapshot, revokes outstanding work and suppresses old callbacks. A save past its final cancellation check may finish before key cleanup and the next unlock.
 
 ## Target responsibilities
 
@@ -29,8 +30,8 @@ Keep the activity focused on lifecycle and UI events. Add modules when behavior 
 
 ## Storage evolution
 
-First separate persistence from the activity while retaining the existing encrypted files. Introduce an explicit schema version and stable IDs with a tested legacy reader. Preserve distinct records with identical names and dates. Keep schema changes separate from key or encryption format changes.
+Rust owns version 2 serialization, ID allocation, add, replace and delete. Android sends the committed document and one draft, then uses the returned index and ID to refresh its view data after durable save. The unlocked session keeps a UTF-8 document alongside the view data. It clears the byte buffer on replacement and close.
 
-Compare whole-vault writes with established encrypted transactional storage using [PERFORMANCE.md](PERFORMANCE.md). Consider indexed queries, per-record updates, migration safety, dependency maintenance, APK size and support for all shipped Android architectures. Record the decision and evidence before adopting a database. No replacement has been selected.
+Keep existing encrypted files for this milestone. Host edits at 10,000 records cost about 40 ms before encryption and rendering. Measure end-to-end Pixel saves and memory before considering indexed storage. A replacement requires separate approval, migration tests and protection for journals and temporary files.
 
 See [SECURITY.md](SECURITY.md) for failure handling and [PLAN.md](PLAN.md) for sequencing.

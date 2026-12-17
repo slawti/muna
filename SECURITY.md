@@ -15,9 +15,13 @@ The current [vault](app/src/main/java/app/muna/Vault.java) uses an authenticatio
 - Validate lengths, types, ranges, record IDs and schema versions at storage and JNI interfaces. Bound allocations. Keep `unsafe` Rust small and document its safety assumptions. Translate failures into safe errors; never unwind across JNI.
 - Review dependency changes, advisories, licenses, native libraries and lockfiles. Record unresolved risks before release.
 
-## Foundation safeguards to implement and test
+## Vault upgrades and locking
 
-- Lock immediately invalidates the session and hides private UI without waiting for disk work. Cancel queued work. Coordinate any write already committing with key cleanup. An old session must never overwrite newer data or restore private UI.
+Version 2 keeps the existing encryption and filenames. First authenticated open converts nonempty legacy arrays. Empty vaults persist version 2 on first save. The app validates the converted document and compares staged ciphertext with the encrypted output before atomic replacement. A successful replacement leaves no legacy copy. Older builds cannot read version 2. Do not downgrade, uninstall or clear storage to troubleshoot an unlock failure.
+
+- Lock invalidates the session, hides private UI and suppresses queued work and callbacks. A write past its final cancellation check may complete. The serial worker clears the document buffer and vault key before processing a new unlock. Managed strings and view objects may remain in memory until garbage collection.
+
+## Remaining safeguards and release checks
 - Distinguish first use from missing vault files. The current reader treats absent `dates.v1` as empty; a new vault can also lack that file. Define how initialization is recorded before changing this behavior. Never silently reset an established vault after a read or authentication failure.
 - Validate legacy input and the converted result. Stage only encrypted output. Verify before atomic replacement. Preserve the prior readable vault on failure. Test repeat attempts, corruption, unknown versions, insufficient space and interruption around commit. Document downgrade limits before shipping.
 - If a database is adopted, cover journals, temporary files, indexes and recovery files under the same protections. Check key management and recovery behavior before migration.

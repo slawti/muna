@@ -10,10 +10,16 @@ Verified PowerShell commands from this directory:
 
 ```powershell
 $env:ANDROID_HOME = "$home/dev/android-sdk" # Contains Android NDK 27.1.12297006
+# Windows without link.exe: use GNU for host build scripts and tests in this shell.
+rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal --no-self-update
+$env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
 .\gradlew.bat :app:assembleDebug
-cargo check --tests --manifest-path core/Cargo.toml
+cargo check --locked --tests --manifest-path core/Cargo.toml
+cargo test --locked --manifest-path core/Cargo.toml
 ```
+
+For changes to vault persistence or JNI, run the [encrypted JVM checks](PROGRESS.md#stable-record-ids-2026-12-17). For timing comparisons, use the [JNI benchmark](PROGRESS.md#rust-validation-and-ordering-2026-12-17). Keep `host-bench` disabled in Android builds.
 
 ## Testing rule for all agents
 

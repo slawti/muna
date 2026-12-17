@@ -1,8 +1,6 @@
 # Muna milestones
 
-Workspace: `C:\Projects\muna`. Track evidence in [PROGRESS.md](PROGRESS.md).
-
-**Next: architecture and performance foundation.** Start with automated tests and baseline measurements before changing the vault or starting Milestone 4.
+**Next: Milestone 4, pending approval.** The Rust migration and functional checks are complete. Track outstanding device measurements in [PROGRESS.md](PROGRESS.md).
 
 1. Establish the native Android shell, separate theme resources, draft bookmark mark, project documents, and Rust rule crate.
 2. Deliver one secure round trip: unlock, add date, close, reopen, unlock, see the countdown. Verify failed authentication, background timeout, phone lock, and recent-app privacy.
@@ -12,18 +10,20 @@ Workspace: `C:\Projects\muna`. Track evidence in [PROGRESS.md](PROGRESS.md).
 6. Export and restore a portable, authenticated, password-encrypted backup. Confirm replacement semantics before enabling destructive restore.
 7. Verify offline operation, accessibility, themes, responsiveness, encryption, and cross-device restore on Android hardware. Notifications are undecided; food tracking is out of scope.
 
-## Architecture and performance foundation — next, between milestones 3 and 4
+## Architecture and performance foundation
 
 Work in small, independently verified steps. Preserve the existing Contacts build's behavior throughout.
 
 - [x] Document Rust and Android responsibilities in [ARCHITECTURE.md](ARCHITECTURE.md), safeguards in [SECURITY.md](SECURITY.md) and proposed budgets in [PERFORMANCE.md](PERFORMANCE.md).
-- [ ] Build: establish a working host Rust test runner. The last Windows run lacked `link.exe`. Run the existing tests and record any blocker separately from `cargo check`.
-- [ ] General: add deterministic synthetic legacy records, behavioral regression tests and repeatable benchmarks at 100, 1,000 and 10,000+ records. Capture the baseline before refactoring. Provide separate Pixel 8a steps for Android timings.
-- [ ] Build: separate vault session and storage logic from `MainActivity` with the current file format intact. Move portable validation and ordering rules into Rust. Measure JNI batching and verify equivalent results.
-- [ ] Build: introduce stable record IDs and a versioned schema. Test migration, retry, rollback and failure cases with synthetic data before touching existing user data.
-- [ ] Build: move expensive work off the UI thread, serialize writes and test locking during active work. Protect against stale callbacks after unlock.
-- [ ] Build: compare measurements, document the storage decision and list unresolved risks. Require separate approval before replacing the storage engine.
-- [ ] Build: run [foundation checks](SPEC.md#foundation-acceptance-checks), build the debug APK and give the user a Pixel 8a checklist. Record automated results and user-reported findings separately.
+- [x] Build: establish a working host Rust test runner. All five original tests passed using the [Windows GNU command](AGENTS.md).
+- [x] General: add deterministic synthetic legacy records, Rust regression tests and repeatable benchmarks at 100, 1,000 and 10,000 records. Capture the Rust baseline before refactoring. Provide separate Pixel 8a steps for Android timings.
+- [x] Build: separate vault session and storage logic from `MainActivity` with the current file format intact. Move portable validation and ordering rules into Rust. Measure JNI batching and verify equivalent results on the host. User confirmed Pixel functional checks passed.
+- [x] Build: introduce stable record IDs and a versioned schema. Synthetic migration, retry, failed staging and corruption checks passed. See PROGRESS.md for remaining device checks.
+- [x] Build: move vault work off the UI thread, serialize writes and test locking during active work. Host checks passed for stale callbacks after unlock. User confirmed Pixel 8a checks passed.
+- [x] Build: move edits, ID allocation and document serialization to Rust. Encrypted retry and concurrency checks passed.
+- [x] Build: compare host measurements and document the storage decision. Keep encrypted files pending Pixel save and memory measurements. Require separate approval before replacing the storage engine.
+- [x] Build: run automated checks, build the debug APK and record the user's Pixel 8a functional results separately.
+- [ ] Measure large-vault save times, frame delays and memory on the Pixel 8a using the [device checklist](PERFORMANCE.md#pixel-8a-timing-checklist-user-run).
 
 ## Milestone 4 — Home, editors and Settings
 
@@ -38,4 +38,4 @@ Pause before app changes until the user approves implementation.
 
 ## Deferred GitHub presentation
 
-Decide README and banner changes with the user later. Proposed banner: black background, white bookmark, small black **m**.
+Keep the current banner pending approval of the proposed black background, white bookmark and small black **m**.

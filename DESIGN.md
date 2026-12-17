@@ -1,6 +1,6 @@
 # Muna Android design guide
 
-Target for the next redesign. See [acceptance checks](SPEC.md) for behavior and [progress](PROGRESS.md) for shipped work.
+These are [Milestone 4 targets](SPEC.md#milestone-4-acceptance-checks). The Rust migration kept the existing screens. See [progress](PROGRESS.md) for verified behavior.
 
 ## Identity and color
 
@@ -16,6 +16,8 @@ Target for the next redesign. See [acceptance checks](SPEC.md) for behavior and 
 - Support 200% font size, scrolling and TalkBack. Keep touch targets at least 48dp. Give each Home row one accessible edit action with its name and date.
 
 ## Shared controls
+
+Bind edits to stable record IDs. Keep drafts visible after a failed save and prevent duplicate submissions while saving. Refresh rows after the vault confirms the write. Discard drafts and pending UI callbacks on lock.
 
 - **Home:** show countdown, name, local date and optional time. Keep notes inside the editor. Use the same tap behavior under Past. Birthday rows open a birthday-only editor.
 - **Editors:** use an expandable bottom sheet with rounded top corners, title, labeled fields, Cancel and Save. Expand for the keyboard, long notes and pickers. Keep actions reachable without dragging. Separate destructive actions and confirm the named item.

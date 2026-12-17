@@ -2,7 +2,7 @@
 
 ## Baseline first
 
-No baseline has been measured. Current risks include copying and encrypting the entire JSON array on each write, synchronous disk work on the UI thread, per-row JNI calls and rebuilding every view. Measure each cost before choosing optimizations.
+The [Rust baseline](PROGRESS.md#rust-host-baseline) covers countdown and recurrence. Android measurements remain pending. Vault work now runs on a serial worker. Remaining costs include whole-document encryption, staged file verification, queue delays and rebuilding every view on the UI thread.
 
 ## Initial targets
 
@@ -19,11 +19,20 @@ Treat these as provisional Pixel 8a targets. Record actual results before settin
 
 ## Repeatable measurements
 
+Run the [calendar benchmark](PROGRESS.md#rust-host-baseline) separately from the [JNI benchmark](PROGRESS.md#rust-validation-and-ordering-2026-12-17). The latter checks ordering and measures a version 2 contact edit. [Edit timings](PROGRESS.md#rust-record-edits-2026-12-17) exclude Android encryption, storage and rendering.
+
 1. Generate deterministic synthetic datasets of 100, 1,000 and 10,000+ records. Mix past and upcoming dates, contacts with and without birthdays, repeated names, leap days and long notes. Include workout history once supported. Fix the clock and time zone for comparisons.
 2. Automate host checks for correctness and benchmark optimized builds. Measure parsing, validation, sorting, recurrence, serialization and migration separately where available. Compare identical outputs. Keep dataset creation outside timed sections.
 3. Measure end-to-end work on the user's Pixel 8a separately: unlock after authentication, scrolling, tab changes, edits and locking during a save. Include JNI conversion, encryption, file sync and rendering. Use synthetic data isolated from the user's vault. Agents must never use an emulator.
 4. Record commit, build type, hardware, OS, dataset, operation, warm-up, run count and test command or steps in [PROGRESS.md](PROGRESS.md). Separate cold and warm runs. Report median and p95 with sufficient samples, plus peak memory, bytes written and missed frames where available. Mark unavailable data explicitly.
 5. Compare before and after on the same setup. Investigate repeatable regressions. Keep correctness tests deterministic and separate from noisy timing checks. Host timings cannot establish device frame rates or Android Keystore latency.
+
+## Pixel 8a timing checklist (user-run)
+
+1. Use a separate Android test profile with a screen lock and synthetic entries. Keep the personal vault untouched. Record the build, Android version, refresh rate, local date, time zone and actual record count. The host fixtures do not populate Android.
+2. Capture an Android System Trace with frame timing. Force-stop Muna, launch it and measure launch to the lock screen. Measure authentication success to the first populated Home frame separately. Repeat cold launches separately from warm runs.
+3. Warm up Home → Contacts → Home and a note edit five times. Measure 30 repetitions of each. Time tap to first updated frame. Trace file sync separately where visible. Scroll the same list for ten seconds and count missed frames. Report median and p95 per action, with any unavailable measurements marked.
+4. Lock during a save. Check immediate privacy, unlock and verify the last committed state. Background for over one minute and verify authentication is required. Keep traces private and report aggregate results only.
 
 ## Decisions from results
 

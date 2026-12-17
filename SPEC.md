@@ -4,12 +4,16 @@
 - After unlock, saving a date and restarting must show the same date after the next unlock. No plaintext records, keys beside records, personal logs, network permission, automatic vault backups, or recent-app previews.
 - At 23:59 on December 31, January 1 is one local day away. At midnight it becomes Today. A one-time entry moves to Past the following day. Sort upcoming dates soonest first.
 - A birthday recurs annually. For a February 29 birthday, use February 28 in non-leap years. Editing it on Contacts changes one Home item; notes remain on Contacts. Cancelling deletion preserves the entry.
+## Future workout and backup checks
+
 - Completing the final split day returns to the first. Retrying the same completion cannot advance twice. Editing a template never changes past logs.
 - A backup opens on another device using its password. Wrong passwords, damaged files, cancellation and interrupted writes must leave the existing vault intact. Replacing existing data requires a confirmed product decision.
 
 ## Foundation acceptance checks
 
 ### Automated checks
+
+- Rust assigns each new record an ID. Reject caller-supplied IDs, type changes, exhausted counters and edits to deleted IDs. A failed save leaves the prior record and ID counter intact. Retrying the draft succeeds once.
 
 - Run the Rust tests on a host and build the Android debug APK. Preserve date ordering, leap-day recurrence, Past, contact-only notes and workout wraparound.
 - Open synthetic legacy records containing duplicate names and dates. Migrate, save and reopen twice. IDs stay unique and stable. Editing one record after reordering changes only that record. Each birthday appears once.

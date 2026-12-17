@@ -1,14 +1,95 @@
 # Muna progress
 
-**Next: architecture and performance foundation**, before the Home and Settings redesign. See [PLAN.md](PLAN.md) for the ordered checklist.
+**Rust migration complete.** The next design milestone awaits approval. Outstanding measurements: large-vault saves, frame delays and peak memory on the Pixel 8a. See [PLAN.md](PLAN.md).
 
 ## Foundation status
 
+### Rust record edits (2026-12-17)
+
+The encrypted JVM checks passed again after the move to Rust, including a failed edit followed by a successful retry and reopen.
+
+Pixel 8a (user-reported): existing records, contact creation, editing and deletion, adding dates and persistence after restart all passed. Large-vault timings and peak memory remain unmeasured on the device.
+
+16 Rust tests, check, formatting and four-ABI debug build passed. Desktop JNI benchmark command and host as below (`dd39a5b` plus working changes). Version 2 contact edit, 20 warm-ups and 101 samples, median/p95 ms: 100 records 0.31/0.40, 1,000 records 2.22/2.57, 10,000 records 40.18/44.36. Includes JNI copies, input and output validation, mutation, serialization and sorting. Excludes encryption, file sync, Java view updates and rendering. No prior equivalent edit measurement. Repeated legacy batch median at 10,000: 7.13 ms versus 6.96 ms previously. Retain current storage pending device timing and peak memory measurements.
+
+### Background vault work (2026-12-17)
+
+14 Rust tests and the four-ABI debug build passed. The encrypted JVM test below verified two ordered saves, cancellation before replacement, skipped queued work, cleanup before the next open and suppression of old callbacks.
+
+Pixel 8a (user-reported): rapid saves, locking immediately after Save, record integrity after unlock, reauthentication after 65 seconds in the background and responsiveness during saves all passed. No device timings were collected.
+
+### Stable record IDs (2026-12-17)
+
+14 Rust tests passed, plus GNU `cargo check --tests`, formatting and the four-ABI debug build. `core/tests/Migration.java` passed on the desktop JVM using synthetic AES-GCM data and an ephemeral wrapping key. Covered duplicate contacts, retry after failed staging, abandoned stage, reopen after replacement, edits after index shifts, deleted IDs, unsupported versions and ciphertext corruption. Rust tests checked field preservation, duplicate IDs and migration retries. Limits: 16 MiB legacy, 20 MiB version 2, 100,000 records. Physical disk exhaustion and power loss remain unverified.
+
+Pixel 8a (user-reported): migration, existing records, independent edits to same-name contacts, deletion and restart passed.
+
+Reproduce from the project root after the [GNU setup](AGENTS.md). The desktop test uses the Gradle cache's `org.json:json:20180813` JAR. If absent, set `$json` to a local copy of that JAR.
+
+```powershell
+cargo build --release --manifest-path core/Cargo.toml --locked
+$json = (Get-ChildItem "$home/.gradle/caches/modules-2/files-2.1/org.json/json/20180813/*/json-20180813.jar").FullName
+$cp = "$json;$env:ANDROID_HOME/platforms/android-36/android.jar"
+javac -cp $cp -d core/target/migration app/src/main/java/app/muna/Rules.java app/src/main/java/app/muna/Vault.java app/src/main/java/app/muna/VaultSession.java app/src/main/java/app/muna/VaultWork.java core/tests/Migration.java
+java -ea '-Djava.library.path=core/target/release' -cp "core/target/migration;$cp" app.muna.Migration
+```
+
+### Earlier foundation checks
+
 - Documentation complete: [architecture](ARCHITECTURE.md), [security](SECURITY.md), [performance](PERFORMANCE.md) and [acceptance checks](SPEC.md#foundation-acceptance-checks).
-- Implementation has not started. No baseline measurements or database selection yet. First resolve the Windows Rust linker issue and establish automated regression tests against the Contacts build.
+- Windows host tests work with the [GNU toolchain](AGENTS.md). All five original tests passed. Default MSVC `cargo check --tests` passed; default `cargo test` still lacks `link.exe`. The debug APK build passed with all four native targets up to date.
+- The GNU installation succeeded but rustup's automatic self-update failed. Restored the missing `rustup.exe` hard link to the shared proxy and verified `rustup show`. MSVC remains the default with all four Android targets installed.
 - Earlier emulator results below are historical. All new manual device checks belong to the user on their Pixel 8a.
 
-## Secure date flow
+### Rust validation and ordering (2026-12-17)
+
+12 tests passed, GNU `cargo check --tests` and formatting passed. Debug APK built for four ABIs and installed with `adb install -r` on Pixel 8a. The validator rejects unknown fields, malformed records and arrays above 16 MiB or 100,000 records before saving. Encryption and file format unchanged.
+
+Pixel 8a (user-reported): unlock, existing data, date placement, birthday and note edits, contact deletion and persistence after restart all passed. No device timings reported.
+
+Desktop JNI comparison on the baseline host, JDK 17, release GNU Rust, `dd39a5b` plus working changes. Fixed 2024-03-01, synthetic mixed records including 4 KiB notes. 20 warm-ups, 101 samples. All indices and countdowns matched. Median / p95 µs per dataset:
+
+| Records | Per-row | Batch |
+| ---: | ---: | ---: |
+| 100 | 300 / 485 | 60 / 67 |
+| 1,000 | 879 / 1,251 | 626 / 906 |
+| 10,000 | 3,990 / 4,854 | 6,961 / 7,115 |
+
+Per-row uses pre-extracted ISO strings. Batch includes UTF-8 copying, validation, sorting and result transfer. Large datasets remain slower even after switching to single-pass object parsing. Results exclude Android UI, storage and Java JSON construction. Peak memory and device timings unavailable.
+
+```powershell
+cargo +stable-x86_64-pc-windows-gnu build --locked --release --manifest-path core/Cargo.toml --features host-bench
+javac -d core/target/bench app/src/main/java/app/muna/Rules.java core/tests/Benchmark.java
+java '-Djava.library.path=core/target/release' -cp core/target/bench app.muna.Benchmark
+```
+
+### Pixel 8a baseline (user-reported, 2026-12-17)
+
+The user reported that the manual checklist passed on the pre-refactor debug build: authentication, dates, contacts, persistence, relocking and responsiveness. No device timings were collected. Repeat after the Rust migration.
+
+### Rust host baseline
+
+2026-12-17, `dd39a5b` plus `core/tests/legacy.rs`, Ryzen 5 7520U, Windows 11 Pro 26200, GNU Rust 1.100.1. Eight tests passed. Release timing test passed separately:
+
+```powershell
+cargo +stable-x86_64-pc-windows-gnu test --manifest-path core/Cargo.toml --release --test legacy -- --ignored --nocapture
+```
+
+Warm median / p95 in nanoseconds per dataset. Fixed 2024-03-01 UTC, 10 warm-ups, 101 samples, 100,000 / record count repetitions per sample. Each ten records supply five dates and four birthdays. Each sample checks output after timing.
+
+| Records | Countdown | Birthday recurrence |
+| ---: | ---: | ---: |
+| 100 | 11 / 11 | 9.4 / 9.4 |
+| 1,000 | 94 / 94 | 93 / 94 |
+| 10,000 | 890 / 910 | 940 / 940 |
+
+Inputs are precomputed alongside synthetic legacy JSON. This baseline isolates optimized Rust loops. See the separate [JNI comparison](#rust-validation-and-ordering-2026-12-17) and [Pixel steps](PERFORMANCE.md#pixel-8a-timing-checklist-user-run).
+
+## Historical builds before the Rust migration
+
+The following results describe earlier builds. The GNU toolchain now runs host tests on Windows.
+
+### Secure date flow
 
 The debug APK builds with the Rust countdown library for four Android ABIs. Home accepts a name and local date, sorts upcoming dates, and separates past entries. Android Keystore protects the vault key with per-use system authentication. The app writes AES-GCM ciphertext to app-private, backup-excluded storage.
 
@@ -41,7 +122,7 @@ Backup and restore are not implemented; losing the device key loses access to sa
 
 ## Appearance build
 
-- The debug APK built and installed in place on the Pixel 8a. A cold launch succeeded. Physical-device checks beyond launch are pending for this build.
+- The debug APK built and installed in place on the Pixel 8a. A cold launch succeeded.
 - On the API 35 emulator at 200% font size, the upgrade retained previously saved dates. Light, Dark, and OLED black were selectable in Settings. A preset applied immediately; a malformed custom color disabled Apply, and a valid hex color produced a preview.
 - OLED mode and the custom accent persisted across force-stop and PIN unlock. The locked UI contained neither tabs nor dates. Scrolled Home returned to the same past entry after switching tabs, including with system animations disabled.
 - The user confirmed verification of the appearance build. Individual device checks were not itemized.
