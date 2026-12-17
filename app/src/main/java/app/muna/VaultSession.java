@@ -121,6 +121,25 @@ final class VaultSession {
     int[] projection() { return projection; }
     int today() { return today; }
 
+    byte[] documentCopy() { return document.clone(); }
+
+    // Takes ownership of data; it becomes the committed document and is cleared on close.
+    void restore(byte[] data) throws Exception {
+        if (!isOpen()) throw new IOException();
+        LocalDateTime now = LocalDateTime.now();
+        int day = Math.toIntExact(now.toLocalDate().toEpochDay());
+        int at = now.toLocalTime().toSecondOfDay() / 60;
+        int[] rows = validated(data, day, at);
+        JSONArray loaded = new JSONObject(new String(data, StandardCharsets.UTF_8)).getJSONArray("records");
+        vault.save(data);
+        Arrays.fill(document, (byte)0);
+        document = data;
+        records = loaded;
+        projection = rows;
+        today = day;
+        minute = at;
+    }
+
     void close() {
         if (document != null) Arrays.fill(document, (byte)0);
         document = null;

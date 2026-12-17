@@ -12,19 +12,27 @@ import android.view.View;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.*;
+import android.net.Uri;
 import org.json.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.Arrays;
 import javax.crypto.Cipher;
 
 public final class MainActivity extends Activity {
     private static final int METHODS = BiometricManager.Authenticators.BIOMETRIC_STRONG
             | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
     private static final long TIMEOUT = 60_000;
+    private static final int EXPORT_FILE = 1, RESTORE_FILE = 2;
+    private static final int MAX_BACKUP = 20 * 1024 * 1024 + 62;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable expire = () -> lock("");
     private VaultWork work;
     private VaultSession.Snapshot snapshot;
     private Editors editors;
     private CancellationSignal prompt;
+    private byte[] pendingExport;
     private long stoppedAt;
     int tabIndex;
 
@@ -72,6 +80,8 @@ public final class MainActivity extends Activity {
         if (work != null) work.close();
         work = null;
         snapshot = null;
+        if (pendingExport != null) Arrays.fill(pendingExport, (byte)0);
+        pendingExport = null;
         if (editors != null) editors.close();
         editors = null;
         CancellationSignal previous = prompt;
@@ -177,6 +187,124 @@ public final class MainActivity extends Activity {
             failure.run();
             Toast.makeText(this, R.string.save_failed, Toast.LENGTH_LONG).show();
         });
+    }
+
+    void startExport() {
+        if (snapshot != null) editors.exportPassword();
+    }
+
+    void startRestore() {
+        if (snapshot == null) return;
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, RESTORE_FILE);
+    }
+
+    void exportBackup(byte[] password) {
+        if (snapshot == null) { Arrays.fill(password, (byte)0); return; }
+        work.submit(session -> {
+            byte[] document = session.documentCopy();
+            try { return Backup.seal(document, password); }
+            finally {
+                Arrays.fill(document, (byte)0);
+                Arrays.fill(password, (byte)0);
+            }
+        }, sealed -> {
+            if (sealed == null) { toast(R.string.backup_failed); return; }
+            pendingExport = sealed;
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("application/octet-stream");
+            intent.putExtra(Intent.EXTRA_TITLE, "muna-" + LocalDate.now() + ".muna");
+            startActivityForResult(intent, EXPORT_FILE);
+        }, () -> toast(R.string.backup_failed));
+    }
+
+    void restoreBackup(byte[] file, byte[] password) {
+        if (snapshot == null) {
+            Arrays.fill(file, (byte)0);
+            Arrays.fill(password, (byte)0);
+            return;
+        }
+        work.submit(session -> {
+            byte[] document;
+            try { document = Backup.open(file, password); }
+            finally {
+                Arrays.fill(file, (byte)0);
+                Arrays.fill(password, (byte)0);
+            }
+            if (document == null) return null;
+            int count = new JSONObject(new String(document, StandardCharsets.UTF_8)).getJSONArray("records").length();
+            return new Object[]{document, count};
+        }, result -> {
+            if (result == null) { toast(R.string.backup_wrong_password); return; }
+            Object[] parts = (Object[]) result;
+            byte[] document = (byte[]) parts[0];
+            editors.confirmReplace(snapshot.records.length(), (Integer) parts[1],
+                    () -> applyRestore(document), () -> Arrays.fill(document, (byte)0));
+        }, () -> toast(R.string.backup_failed));
+    }
+
+    private void applyRestore(byte[] document) {
+        if (snapshot == null) { Arrays.fill(document, (byte)0); return; }
+        work.submit(session -> {
+            session.restore(document);
+            return new VaultSession.Snapshot(session);
+        }, saved -> {
+            snapshot = saved;
+            renderLists();
+            toast(R.string.backup_restored);
+        }, () -> {
+            Arrays.fill(document, (byte)0);
+            toast(R.string.backup_failed);
+        });
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        if (request == EXPORT_FILE) {
+            byte[] sealed = pendingExport;
+            pendingExport = null;
+            if (sealed == null) return;
+            if (snapshot == null || work == null || result != RESULT_OK || data == null) {
+                Arrays.fill(sealed, (byte)0);
+                return;
+            }
+            Uri uri = data.getData();
+            work.submit(session -> {
+                try (ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(uri, "w")) {
+                    if (pfd == null) throw new IOException("No output");
+                    FileOutputStream out = new FileOutputStream(pfd.getFileDescriptor());
+                    out.write(sealed);
+                    out.flush();
+                    pfd.getFileDescriptor().sync();
+                } finally { Arrays.fill(sealed, (byte)0); }
+                return null;
+            }, ignored -> toast(R.string.backup_exported), () -> {
+                try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) { }
+                toast(R.string.backup_failed);
+            });
+        } else if (request == RESTORE_FILE) {
+            if (snapshot == null || work == null || result != RESULT_OK || data == null) return;
+            Uri uri = data.getData();
+            work.submit(session -> {
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    if (in == null) throw new IOException("No input");
+                    ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                    byte[] chunk = new byte[65536];
+                    int n;
+                    while ((n = in.read(chunk)) >= 0) {
+                        if (buffer.size() + n > MAX_BACKUP) throw new IOException("Oversized backup");
+                        buffer.write(chunk, 0, n);
+                    }
+                    return buffer.toByteArray();
+                }
+            }, file -> editors.restorePassword(file), () -> toast(R.string.backup_failed));
+        }
+    }
+
+    private void toast(int text) {
+        Toast.makeText(this, text, Toast.LENGTH_LONG).show();
     }
 
     private void refreshDay() {

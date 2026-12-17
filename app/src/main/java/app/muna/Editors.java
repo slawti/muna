@@ -45,6 +45,46 @@ final class Editors {
         while (!sheets.isEmpty()) sheets.remove(sheets.size() - 1).dismiss();
     }
 
+    void exportPassword() {
+        passwordSheet(R.string.backup_export_title, true, activity::exportBackup);
+    }
+
+    void restorePassword(byte[] file) {
+        passwordSheet(R.string.backup_restore_title, false, password -> activity.restoreBackup(file, password));
+    }
+
+    void confirmReplace(int current, int incoming, Runnable yes, Runnable cancel) {
+        Sheet confirm = new Sheet(activity.getString(R.string.backup_confirm_replace, current, incoming));
+        confirm.expand.setVisibility(View.GONE);
+        confirm.window.setGravity(Gravity.CENTER);
+        confirm.destructive(R.string.backup_replace, () -> { confirm.dismiss(); yes.run(); });
+        confirm.action(android.R.string.cancel, () -> { confirm.dismiss(); cancel.run(); });
+        confirm.show(false);
+    }
+
+    private void passwordSheet(int title, boolean repeat, java.util.function.Consumer<byte[]> done) {
+        Sheet sheet = new Sheet(activity.getString(title));
+        EditText first = sheet.password(R.string.backup_password);
+        EditText second = repeat ? sheet.password(R.string.backup_password_confirm) : null;
+        sheet.label(repeat ? R.string.backup_warning : R.string.backup_restore_hint);
+        sheet.actions(android.R.string.ok, () -> {
+            byte[] password = first.getText().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            if (password.length < 8 || password.length > 128) {
+                java.util.Arrays.fill(password, (byte)0);
+                first.setError(activity.getString(R.string.backup_password_error));
+                return;
+            }
+            if (repeat && !first.getText().toString().equals(second.getText().toString())) {
+                java.util.Arrays.fill(password, (byte)0);
+                second.setError(activity.getString(R.string.backup_password_mismatch));
+                return;
+            }
+            sheet.dismiss();
+            done.accept(password);
+        });
+        sheet.show(false);
+    }
+
     private final class Form {
         final Sheet sheet;
         final long id;
@@ -108,10 +148,7 @@ final class Editors {
             Sheet confirm = new Sheet(activity.getString(message, title));
             confirm.expand.setVisibility(View.GONE);
             confirm.window.setGravity(Gravity.CENTER);
-            Button destructive = confirm.action(action, () -> { confirm.dismiss(); yes.run(); });
-            destructive.setTextColor(Color.WHITE);
-            destructive.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44ffffff),
-                    confirm.shape(confirm.context.getColor(R.color.destructive), confirm.palette.ink), null));
+            confirm.destructive(action, () -> { confirm.dismiss(); yes.run(); });
             confirm.action(android.R.string.cancel, confirm::dismiss);
             confirm.show(false);
         }
@@ -343,6 +380,20 @@ final class Editors {
         void actions(int positive, Runnable click) {
             action(android.R.string.cancel, this::dismiss);
             style(action(positive, click), true, false);
+        }
+
+        Button destructive(int text, Runnable click) {
+            Button b = action(text, click);
+            b.setTextColor(Color.WHITE);
+            b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44ffffff),
+                    shape(context.getColor(R.color.destructive), palette.ink), null));
+            return b;
+        }
+
+        EditText password(int text) {
+            EditText field = input(text, "", false);
+            field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            return field;
         }
     }
 }

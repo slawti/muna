@@ -58,14 +58,23 @@ final class SettingsPage extends ScrollView {
             heading.setAccessibilityHeading(true);
             heading.setText(title);
             body.addView(heading);
-            if (detail) {
+            if (title == R.string.bottom_navigation) {
                 toggle(body, 1, "contacts");
                 toggle(body, 2, "workout");
+            } else if (title == R.string.backup_title) {
+                TextView note = new TextView(getContext());
+                note.setTextAppearance(R.style.DateDetail);
+                note.setTextColor(palette.muted);
+                note.setText(R.string.backup_note);
+                body.addView(note);
+                action(body, R.string.backup_export, activity::startExport);
+                action(body, R.string.backup_restore, activity::startRestore);
             } else {
                 int count = 2;
                 for (int i = 1; i <= 2; i++) if (tabs.getChildAt(i).getVisibility() == VISIBLE) count++;
                 category(body, R.string.appearance_title, AppearanceSettings.summary(getContext(), palette));
                 category(body, R.string.bottom_navigation, activity.getString(R.string.visible_tabs, count));
+                category(body, R.string.backup_title, activity.getString(R.string.backup_summary));
             }
         }
         if (detail) {
@@ -95,6 +104,23 @@ final class SettingsPage extends ScrollView {
             tab.setVisibility(checked ? VISIBLE : GONE);
         });
         body.addView(row);
+    }
+
+    private void action(LinearLayout body, int text, Runnable click) {
+        Button row = new Button(getContext(), null, 0, R.style.SettingsRow);
+        row.setText(text);
+        row.setTextColor(palette.ink);
+        GradientDrawable card = new GradientDrawable();
+        card.setCornerRadius(getResources().getDimension(R.dimen.settings_radius));
+        card.setColor(palette.surface);
+        card.setStroke(getResources().getDimensionPixelSize(R.dimen.tab_outline_width), palette.outline);
+        row.setBackground(new RippleDrawable(ColorStateList.valueOf(palette.accentText), card, null));
+        int gap = getResources().getDimensionPixelSize(R.dimen.settings_gap);
+        row.setPadding(gap, gap, gap, gap);
+        row.setOnClickListener(v -> click.run());
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
+        size.topMargin = gap;
+        body.addView(row, size);
     }
 
     private void category(LinearLayout body, int title, String summary) {

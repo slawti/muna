@@ -1,0 +1,21 @@
+<resources>
+    <string name="backup_title">Backup</string>
+    <string name="backup_summary">Export or restore</string>
+    <string name="backup_note">A backup holds all dates, contacts and notes, encrypted with a password you choose. It works on other devices. Keep it somewhere safe.</string>
+    <string name="backup_export">Export backup</string>
+    <string name="backup_restore">Restore backup</string>
+    <string name="backup_export_title">Export backup</string>
+    <string name="backup_restore_title">Restore backup</string>
+    <string name="backup_password">Password</string>
+    <string name="backup_password_confirm">Repeat password</string>
+    <string name="backup_password_error">Use 8 to 128 characters</string>
+    <string name="backup_password_mismatch">Passwords do not match</string>
+    <string name="backup_warning">There is no recovery. Losing this password loses the backup.</string>
+    <string name="backup_restore_hint">The backup password is separate from your device lock.</string>
+    <string name="backup_confirm_replace">Replace %1$d saved records with %2$d backup records? This cannot be undone.</string>
+    <string name="backup_replace">Replace records</string>
+    <string name="backup_exported">Backup exported</string>
+    <string name="backup_restored">Backup restored</string>
+    <string name="backup_failed">Backup failed. Your saved data was not changed.</string>
+    <string name="backup_wrong_password">Wrong password or damaged file. Your saved data was not changed.</string>
+</resources>
