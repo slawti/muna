@@ -22,7 +22,7 @@ final class Contacts {
                 birthday.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)));
     }
 
-    static void render(MainActivity activity, JSONArray records) {
+    static void render(MainActivity activity, JSONArray records, int[] projection) {
         LinearLayout list = activity.findViewById(R.id.contacts);
         Context context = list.getContext();
         Appearance palette = Appearance.read(context);
@@ -31,10 +31,9 @@ final class Contacts {
         add.setTextColor(palette.onAccent);
         add.setOnClickListener(v -> new Contacts(activity, context, -1, new JSONObject()));
         list.removeAllViews();
-        for (int i = 0; i < records.length(); i++) {
-            JSONObject contact = records.optJSONObject(i);
-            if (contact == null || !contact.has("name")) continue;
-            int index = i;
+        for (int i = 1; i <= projection[0]; i++) {
+            int index = projection[i];
+            JSONObject contact = records.optJSONObject(index);
             LinearLayout row = DateList.card(list, palette);
             DateList.text(row, contact.optString("name"), R.style.DateHeroTitle, palette.ink);
             if (!contact.isNull("birthday")) {
@@ -45,7 +44,8 @@ final class Contacts {
             if (!notes.isEmpty()) DateList.text(row, notes, R.style.DateDetail, palette.muted);
             DateList.text(row, context.getString(R.string.edit_contact), R.style.DateCountdown, palette.accentText);
             row.setFocusable(true);
-            row.setOnClickListener(v -> new Contacts(activity, context, index, contact));
+            long id = contact.optLong("id");
+            row.setOnClickListener(v -> new Contacts(activity, context, id, contact));
         }
         if (list.getChildCount() == 0) {
             DateList.text(list, context.getString(R.string.contacts_empty), R.style.DateDetail, palette.muted);
@@ -55,7 +55,7 @@ final class Contacts {
     private final Button choose, remove;
     private LocalDate birthday;
 
-    private Contacts(MainActivity activity, Context context, int index, JSONObject contact) {
+    private Contacts(MainActivity activity, Context context, long id, JSONObject contact) {
         View form = LayoutInflater.from(context).inflate(R.layout.contact_editor, null);
         EditText name = form.findViewById(R.id.contact_name);
         EditText notes = form.findViewById(R.id.contact_notes);
@@ -74,16 +74,16 @@ final class Contacts {
             activity.showSecure(picker);
         });
         AlertDialog editor = new AlertDialog.Builder(context)
-                .setTitle(index < 0 ? R.string.add_contact : R.string.edit_contact)
+                .setTitle(id < 0 ? R.string.add_contact : R.string.edit_contact)
                 .setView(form).setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.save_contact, null).create();
         View delete = form.findViewById(R.id.delete_contact);
-        delete.setVisibility(index < 0 ? View.GONE : View.VISIBLE);
+        delete.setVisibility(id < 0 ? View.GONE : View.VISIBLE);
         delete.setOnClickListener(v -> activity.showSecure(new AlertDialog.Builder(context)
                 .setMessage(context.getString(R.string.confirm_contact, contact.optString("name")))
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.delete_contact, (dialog, which) -> {
-                    if (activity.update(index, null)) editor.dismiss();
+                    submit(activity, editor, id, null, name, notes, delete);
                 }).create()));
         activity.showSecure(editor);
         editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
@@ -97,7 +97,23 @@ final class Contacts {
             fields.put("name", title);
             fields.put("notes", notes.getText().toString());
             if (birthday != null) fields.put("birthday", birthday.toString());
-            if (activity.update(index, new JSONObject(fields))) editor.dismiss();
+            submit(activity, editor, id, new JSONObject(fields), name, notes, delete);
+        });
+    }
+
+    private void submit(MainActivity activity, AlertDialog editor, long id, JSONObject fields,
+                        EditText name, EditText notes, View delete) {
+        Button save = editor.getButton(AlertDialog.BUTTON_POSITIVE);
+        if (!save.isEnabled()) return;
+        View[] controls = {name, notes, choose, remove, delete, save, editor.getButton(AlertDialog.BUTTON_NEGATIVE)};
+        for (View control : controls) control.setEnabled(false);
+        editor.setCancelable(false);
+        activity.update(id, fields, saved -> {
+            if (saved) editor.dismiss();
+            else {
+                for (View control : controls) control.setEnabled(true);
+                editor.setCancelable(true);
+            }
         });
     }
 

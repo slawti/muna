@@ -22,6 +22,9 @@ final class Vault {
     private static final int IV = 12;
     private final File envelope, records;
     private byte[] key, wrapped;
+    private volatile boolean revoked;
+
+    void revoke() { revoked = true; }
 
     Vault(File directory) {
         envelope = new File(directory, "key.v1");
@@ -62,6 +65,7 @@ final class Vault {
             write(envelope, pack(authenticated, key));
         } else key = authenticated.doFinal(wrapped, IV, wrapped.length - IV);
         if (!records.exists()) return new byte[]{'[', ']'};
+        if (Files.size(records.toPath()) > 20L * 1024 * 1024 + IV + 16) throw new IOException("Oversized vault");
         byte[] blob = Files.readAllBytes(records.toPath());
         if (blob.length < IV + 16) throw new IOException("Invalid vault");
         Cipher cipher = Cipher.getInstance(AES);
@@ -84,12 +88,17 @@ final class Vault {
         return blob;
     }
 
-    private static void write(File target, byte[] blob) throws IOException {
+    private void write(File target, byte[] blob) throws IOException {
         File stage = new File(target.getParentFile(), target.getName() + ".tmp");
         try (FileOutputStream stream = new FileOutputStream(stage)) {
             stream.write(blob);
             stream.getFD().sync();
         }
+        if (Files.size(stage.toPath()) != blob.length || !Arrays.equals(blob, Files.readAllBytes(stage.toPath()))) {
+            throw new IOException("Staged ciphertext mismatch");
+        }
+        // After this check the commit may finish. The next unlock waits behind it.
+        if (revoked) throw new IOException("Session locked");
         Files.move(stage.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     }
 

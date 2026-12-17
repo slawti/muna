@@ -1,0 +1,142 @@
+package app.muna;
+
+import java.lang.reflect.Field;
+import java.nio.file.*;
+import java.util.Arrays;
+import java.util.concurrent.*;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import org.json.JSONObject;
+
+// Host-only: use an ephemeral wrapping key in place of Android Keystore.
+final class Migration {
+    static final String AES = "AES/GCM/NoPadding";
+    static Path dir, file, stage;
+    static SecretKey master;
+
+    static Field field(Class<?> type, String name) throws Exception {
+        Field f = type.getDeclaredField(name);
+        f.setAccessible(true);
+        return f;
+    }
+
+    static VaultSession reopen() throws Exception {
+        VaultSession session = new VaultSession(dir.toFile());
+        Vault vault = (Vault) field(VaultSession.class, "vault").get(session);
+        byte[] wrapped = Files.readAllBytes(dir.resolve("key.v1"));
+        field(Vault.class, "wrapped").set(vault, wrapped);
+        Cipher cipher = Cipher.getInstance(AES);
+        cipher.init(Cipher.DECRYPT_MODE, master, new GCMParameterSpec(128, wrapped, 0, 12));
+        session.open(cipher);
+        return session;
+    }
+
+    interface Attempt { void run() throws Exception; }
+    static void mustFail(Attempt attempt) throws Exception {
+        byte[] before = Files.readAllBytes(file);
+        try { attempt.run(); throw new AssertionError("Unexpected success"); }
+        catch (java.io.IOException | javax.crypto.AEADBadTagException expected) {
+            if (!Arrays.equals(before, Files.readAllBytes(file))) throw new AssertionError("Overwrite");
+        }
+    }
+
+    static void backgroundWrites() throws Exception {
+        BlockingQueue<Runnable> ui = new LinkedBlockingQueue<>();
+        VaultSession active = reopen();
+        VaultWork work = new VaultWork(active, ui::add);
+        Runnable unexpected = () -> { throw new AssertionError("Unexpected callback"); };
+        Thread caller = Thread.currentThread();
+        for (String label : new String[]{"First", "Second"}) {
+            work.submit(session -> {
+                assert Thread.currentThread() != caller;
+                session.update(-1, new JSONObject().put("name", label));
+                return new VaultSession.Snapshot(session);
+            }, result -> { throw new AssertionError("Stale success"); }, unexpected);
+        }
+        // Hold callbacks until a later session is active. Pause a third save before staging.
+        CountDownLatch started = new CountDownLatch(1), resume = new CountDownLatch(1);
+        work.submit(session -> {
+            started.countDown();
+            if (!resume.await(5, TimeUnit.SECONDS)) throw new AssertionError();
+            session.update(2, null);
+            return true;
+        }, result -> unexpected.run(), unexpected);
+        assert started.await(5, TimeUnit.SECONDS);
+        assert ui.size() == 2;
+        work.submit(session -> { throw new AssertionError("Queued work ran"); }, value -> unexpected.run(), unexpected);
+        work.close();
+        resume.countDown();
+        CompletableFuture<VaultSession> opened = new CompletableFuture<>();
+        VaultWork next = new VaultWork(new VaultSession(dir.toFile()), Runnable::run);
+        next.submit(session -> reopen(), opened::complete, () -> opened.completeExceptionally(new AssertionError()));
+        VaultSession fresh = opened.get(5, TimeUnit.SECONDS);
+        assert !active.isOpen();
+        assert fresh.records().length() == 4;
+        assert fresh.records().getJSONObject(0).getLong("id") == 2;
+        assert fresh.records().getJSONObject(2).getString("name").equals("First");
+        assert fresh.records().getJSONObject(3).getString("name").equals("Second");
+        ui.forEach(Runnable::run);
+        fresh.close();
+        next.close();
+        Files.deleteIfExists(stage);
+    }
+
+    public static void main(String[] args) throws Exception {
+        if (!Migration.class.desiredAssertionStatus()) throw new AssertionError("Use -ea");
+        dir = Files.createTempDirectory("muna-synthetic-");
+        file = dir.resolve("dates.v1");
+        stage = dir.resolve("dates.v1.tmp");
+        master = KeyGenerator.getInstance("AES").generateKey();
+        Cipher wrap = Cipher.getInstance(AES);
+        wrap.init(Cipher.ENCRYPT_MODE, master);
+        Vault seed = new Vault(dir.toFile());
+        seed.open(wrap);
+        seed.save("{\"version\":99,\"records\":[]}".getBytes());
+        mustFail(Migration::reopen);
+        String contact = "{\"name\":\"Twin\",\"birthday\":\"2000-02-29\",\"notes\":\"test\"}";
+        seed.save(("[" + contact + "," + contact + "]").getBytes());
+        seed.close();
+        Files.createDirectory(stage); // Simulate staging failure before replacement.
+        mustFail(Migration::reopen);
+        Files.delete(stage);
+        Files.write(stage, new byte[]{1}); // Interrupted, uncommitted stage.
+        VaultSession s = reopen();
+        assert s.records().length() == 2 && s.projection().length == 7;
+        s.close();
+        byte[] migrated = Files.readAllBytes(file);
+        s = reopen();
+        assert Arrays.equals(migrated, Files.readAllBytes(file));
+        s.update(1, null); // Second contact shifts to position zero.
+        s.update(2, new JSONObject(contact).put("name", "Edited"));
+        s.update(-1, new JSONObject(contact));
+        s.close();
+        VaultSession saved = reopen();
+        assert saved.records().getJSONObject(0).getLong("id") == 2;
+        assert saved.records().getJSONObject(0).getString("name").equals("Edited");
+        assert saved.records().getJSONObject(1).getLong("id") == 3;
+        mustFail(() -> saved.update(1, null));
+        Files.createDirectory(stage);
+        mustFail(() -> saved.update(2, null));
+        JSONObject retry = new JSONObject(contact).put("name", "Retry");
+        mustFail(() -> saved.update(3, retry));
+        assert saved.records().length() == 2;
+        Files.delete(stage);
+        saved.update(3, retry);
+        saved.close();
+        VaultSession verified = reopen();
+        assert verified.records().getJSONObject(1).getString("name").equals("Retry");
+        assert verified.records().getJSONObject(1).getLong("id") == 3;
+        verified.close();
+        backgroundWrites();
+        byte[] damaged = Files.readAllBytes(file);
+        damaged[damaged.length - 1] ^= 1;
+        Files.write(file, damaged);
+        mustFail(Migration::reopen);
+        Files.delete(file);
+        Files.delete(dir.resolve("key.v1"));
+        Files.delete(dir);
+        System.out.println("Encrypted migration checks passed");
+    }
+}

@@ -1,11 +1,104 @@
+pub mod records;
+
+use jni::objects::{JByteArray, JClass, JValue};
+use jni::sys::jintArray;
+use jni::JNIEnv;
+use zeroize::Zeroizing;
+
+fn read_bytes(env: &JNIEnv, input: JByteArray) -> Option<Zeroizing<Vec<u8>>> {
+    if input.is_null() || env.get_array_length(&input).ok()? as usize > records::MAX_BYTES {
+        return None;
+    }
+    Some(Zeroizing::new(env.convert_byte_array(input).ok()?))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_app_muna_Rules_edit(
+    mut env: JNIEnv,
+    _class: JClass,
+    input: JByteArray,
+    id: i64,
+    draft: JByteArray,
+    today: i32,
+) -> jni::sys::jobject {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let bytes = read_bytes(&env, input)?;
+        let draft = if draft.is_null() {
+            None
+        } else {
+            Some(read_bytes(&env, draft)?)
+        };
+        let change = records::edit(&bytes, id, draft.as_ref().map(|b| b.as_slice()), today)?;
+        let data = Zeroizing::new(change.data);
+        let rows = env
+            .new_int_array(change.projection.len().try_into().ok()?)
+            .ok()?;
+        env.set_int_array_region(&rows, 0, &change.projection)
+            .ok()?;
+        let output = env.byte_array_from_slice(&data).ok()?;
+        let result = env
+            .new_object(
+                "app/muna/Rules$Change",
+                "([B[IIJ)V",
+                &[
+                    JValue::Object(&output),
+                    JValue::Object(&rows),
+                    JValue::Int(change.index),
+                    JValue::Long(change.id),
+                ],
+            )
+            .ok()?;
+        Some(result.into_raw())
+    }))
+    .ok()
+    .flatten()
+    .unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_app_muna_Rules_migrate(
+    env: JNIEnv,
+    _class: JClass,
+    input: JByteArray,
+    today: i32,
+) -> jni::sys::jbyteArray {
+    std::panic::catch_unwind(|| {
+        let bytes = read_bytes(&env, input)?;
+        let data = Zeroizing::new(records::migrate(&bytes, today)?);
+        Some(env.byte_array_from_slice(&data).ok()?.into_raw())
+    })
+    .ok()
+    .flatten()
+    .unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_app_muna_Rules_project(
+    env: JNIEnv,
+    _class: JClass,
+    input: JByteArray,
+    today: i32,
+) -> jintArray {
+    std::panic::catch_unwind(|| {
+        let bytes = read_bytes(&env, input)?;
+        let rows = records::project(&bytes, today)?;
+        let result = env.new_int_array(rows.len().try_into().ok()?).ok()?;
+        env.set_int_array_region(&result, 0, &rows).ok()?;
+        Some(result.into_raw())
+    })
+    .ok()
+    .flatten()
+    .unwrap_or(std::ptr::null_mut())
+}
+
 /// Inputs are local calendar epoch days, never timestamps divided by 24 hours.
 pub fn days_until(today: i32, event: i32) -> i64 {
     i64::from(event) - i64::from(today)
 }
 
-#[cfg(target_os = "android")]
+#[cfg(feature = "host-bench")]
 #[no_mangle]
-pub extern "system" fn Java_app_muna_MainActivity_daysUntil(
+pub extern "system" fn Java_app_muna_Benchmark_daysUntil(
     _env: *mut core::ffi::c_void,
     _class: *mut core::ffi::c_void,
     today: i32,
@@ -32,9 +125,9 @@ pub fn birthday_days_until(today_year: i32, today_day: i32, leap_birthday_day: i
     }
 }
 
-#[cfg(target_os = "android")]
+#[cfg(feature = "host-bench")]
 #[no_mangle]
-pub extern "system" fn Java_app_muna_DateList_birthdayDaysUntil(
+pub extern "system" fn Java_app_muna_Benchmark_birthdayDaysUntil(
     _env: *mut core::ffi::c_void,
     _class: *mut core::ffi::c_void,
     today_year: i32,
