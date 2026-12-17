@@ -5,7 +5,7 @@
     <color name="forest">#B7D2C0</color>
     <color name="on_forest">#17271D</color>
     <color name="muted">#BBC6BD</color>
-    <color name="divider">#4D574F</color>
+    <color name="divider">#858985</color>
     <color name="tab_fill">#354C3F</color>
     <style name="MunaPlatform" parent="android:style/Theme.Material.NoActionBar" />
     <bool name="light_bars">false</bool>

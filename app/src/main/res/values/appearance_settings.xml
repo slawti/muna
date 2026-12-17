@@ -1,4 +1,7 @@
 <resources>
+    <color name="channel_red">#C84F50</color>
+    <color name="channel_green">#25864D</color>
+    <color name="channel_blue">#487BC6</color>
     <string name="appearance_title">Appearance</string>
     <string name="appearance_mode">Display mode</string>
     <string name="appearance_light">Light</string>
@@ -11,7 +14,19 @@
     <string name="appearance_custom">Custom accent</string>
     <string name="appearance_format">Enter a color in #RRGGBB format.</string>
     <string name="appearance_preview">Preview: %1$s</string>
-    <string name="appearance_apply">Apply custom accent</string>
+    <item type="id" name="settings_scroll" />
+    <string name="appearance_apply">Apply</string>
+    <string name="appearance_reset">Reset to defaults</string>
+    <string name="sample_countdown">3 days</string>
+    <string name="red">Red</string>
+    <string name="green">Green</string>
+    <string name="blue">Blue</string>
+    <style name="ColorChannel" parent="android:style/Widget.Material.SeekBar">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:max">255</item>
+        <item name="android:saveEnabled">false</item>
+    </style>
     <color name="preset_forest">#344B40</color>
     <color name="preset_blue">#44658B</color>
     <color name="preset_plum">#815676</color>

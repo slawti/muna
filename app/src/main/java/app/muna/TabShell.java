@@ -31,7 +31,6 @@ final class TabShell {
         activity.findViewById(R.id.tab_divider).setBackgroundColor(palette.outline);
         GradientDrawable fill = new GradientDrawable();
         fill.setColor(palette.selection);
-        fill.setStroke(tabs.getResources().getDimensionPixelSize(R.dimen.tab_outline_width), palette.accentText);
         fill.setStroke(tabs.getResources().getDimensionPixelSize(R.dimen.tab_highlight_stroke), palette.accentText);
         fill.setCornerRadius(tabs.getResources().getDimension(R.dimen.tab_highlight_radius));
         highlight.setBackground(fill);
@@ -42,7 +41,7 @@ final class TabShell {
             int index = i;
             Button tab = (Button) tabs.getChildAt(i);
             if (i == 3) {
-                pages.addView(AppearanceSettings.create(activity, pages.getContext()));
+                pages.addView(new SettingsPage(activity, tabs, initialTab == 3));
             } else if (i == 1) {
                 inflater.inflate(R.layout.contacts, pages, true);
             } else if (i == 2) {
@@ -64,6 +63,7 @@ final class TabShell {
                 if (tab.isSelected()) positionHighlight(highlight, tab, false);
             });
             tab.setOnClickListener(v -> {
+                if (index == 3) ((SettingsPage) pages.getChildAt(index)).back();
                 if (tab.isSelected()) return;
                 activity.tabIndex = index;
                 activity.getWindow().getInsetsController().hide(WindowInsets.Type.ime());
@@ -74,6 +74,11 @@ final class TabShell {
                 positionHighlight(highlight, tab, ValueAnimator.areAnimatorsEnabled());
             });
         }
+    }
+
+    static boolean back(MainActivity activity) {
+        ViewGroup pages = activity.findViewById(R.id.pages);
+        return activity.tabIndex == 3 && pages != null && ((SettingsPage) pages.getChildAt(3)).back();
     }
 
     private static void positionHighlight(View highlight, View tab, boolean animate) {

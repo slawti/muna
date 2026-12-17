@@ -1,4 +1,18 @@
 <resources>
+    <item type="drawable" name="bookmark">@drawable/bookmark_mark</item>
+    <string name="bottom_navigation">Bottom navigation</string>
+    <string name="visible_tabs">%1$d of 4 tabs visible</string>
+    <string name="settings_back">‹ Settings</string>
+    <string name="settings_row">%1$s  ›\n%2$s</string>
+    <dimen name="settings_gap">12dp</dimen>
+    <dimen name="settings_radius">16dp</dimen>
+    <dimen name="settings_margin">20dp</dimen>
+    <style name="SettingsRow" parent="android:style/Widget.Material.Button.Borderless">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:minHeight">48dp</item>
+    </style>
     <dimen name="tab_outline_width">1dp</dimen>
     <string name="tab_home">Home</string>
     <string name="tab_contacts">Contacts</string>

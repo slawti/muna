@@ -13,7 +13,7 @@ final class Appearance {
 
     static Appearance read(Context context) {
         SharedPreferences prefs = context.getSharedPreferences("appearance", Context.MODE_PRIVATE);
-        String mode = prefs.getString("mode", "light");
+        String mode = prefs.getString("mode", "dark");
         return new Appearance(context, mode, prefs.getInt("accent", context.getColor(R.color.default_accent)));
     }
 
@@ -30,7 +30,7 @@ final class Appearance {
         return wrapper;
     }
 
-    private Appearance(Context context, String mode, int accent) {
+    Appearance(Context context, String mode, int accent) {
         this.mode = mode;
         this.accent = accent | Color.BLACK;
         Context themed = themedContext(context);
