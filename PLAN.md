@@ -1,6 +1,6 @@
 # Muna milestones
 
-**Milestone 4 complete.** User confirmed Pixel 8a behavior. Device performance measurements remain in [PROGRESS.md](PROGRESS.md).
+**Milestone 6 complete on Pixel 8a.** Backup export/restore verified by the user. Device performance measurements remain in [PROGRESS.md](PROGRESS.md).
 
 1. Establish the native Android shell, separate theme resources, draft bookmark mark, project documents, and Rust rule crate.
 2. Deliver one secure round trip: unlock, add date, close, reopen, unlock, see the countdown. Verify failed authentication, background timeout, phone lock, and recent-app privacy.
@@ -36,6 +36,15 @@ Implementation approved. Device checks remain separate from host results.
 - [x] Build shared themed sheets, calendar, time picker and animations for dates and contacts.
 - [x] Update the logo, appearance controls, defaults, Settings categories and optional bottom tabs.
 - [x] Review integration, run automated checks and build the APK. Give the user a Pixel 8a checklist from [SPEC.md](SPEC.md).
+
+## Milestone 6 — Backup
+
+Replacement semantics approved 2026-12-17: full replacement after explicit confirmation; merge deferred.
+
+- [x] Build: versioned Argon2id + AES-256-GCM backup format in Rust with bounded parameters and validation on both paths.
+- [x] Build: export and restore through the system file picker, password sheets, count-bearing replacement confirmation, staged atomic restore under the device key.
+- [x] Build: Rust format tests, encrypted JVM restore and JNI round-trip checks, four-ABI debug build.
+- [x] User confirmed the Pixel 8a build. Cross-device restore, lock mid-flow and the wrong-password path were not itemized; recheck before the milestone 7 verification pass.
 
 ## Deferred GitHub presentation
 

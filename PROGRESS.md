@@ -1,6 +1,16 @@
 # Muna progress
 
-**Milestone 4 verified on Pixel 8a.** Large-vault saves, frame delays and peak memory still unmeasured. See [PLAN.md](PLAN.md).
+**Milestone 6 verified on Pixel 8a.** Large-vault saves, frame delays and peak memory still unmeasured. See [PLAN.md](PLAN.md).
+
+## Milestone 6 (2026-12-17)
+
+27 Rust tests passed (14 library, 10 backup format, 3 legacy), plus GNU check and formatting. Encrypted JVM checks passed, now covering restore (invalid document and failed staging preserve the vault byte-for-byte, retry and reopen verified) and the JNI backup round trip (seal/open, wrong password, ciphertext bit flip). Four-ABI assembleDebug passed. APK installed in place on the Pixel 8a; checksum verified.
+
+Pixel 8a (user-reported): after installation the user confirmed the backup flows work. Individual checks were not itemized; cross-device restore on a second device, lock mid-flow and the wrong-password path remain unreported.
+
+New dependencies: argon2 0.5, aes-gcm 0.10, getrandom 0.2 (RustCrypto stack, MIT/Apache-2.0, 26 transitive crates in the lockfile). Defaults: Argon2id 64 MiB / 3 passes / 1 lane; header authenticated as AAD; KDF bounds enforced before derivation. Host timing (Ryzen 5 7520U, release GNU, 153-byte document): seal 172.7 ms, open 174.2 ms. Pixel cost unmeasured.
+
+Restore replaces all records only after a confirmation showing both counts, then re-encrypts under the current device key through the existing staged atomic write. Backup files contain records only, never keys. The file picker counts as background time: finishing it after one minute relocks the app and discards the pending flow.
 
 ## Milestone 4 (2026-12-17)
 

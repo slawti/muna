@@ -7,7 +7,7 @@
 ## Future workout and backup checks
 
 - Completing the final split day returns to the first. Retrying the same completion cannot advance twice. Editing a template never changes past logs.
-- A backup opens on another device using its password. Wrong passwords, damaged files, cancellation and interrupted writes must leave the existing vault intact. Replacing existing data requires a confirmed product decision.
+- A backup opens on another device using its password. Wrong passwords, damaged files, cancellation and interrupted writes must leave the existing vault intact. Replacement semantics approved 2026-12-17: full replacement after explicit confirmation; merge deferred.
 
 ## Foundation acceptance checks
 
@@ -42,3 +42,17 @@
 - Apply a preset, a visually selected color and a valid hex color. Each survives restart. Invalid hex cannot be applied. Verify readable previews, selected states and logo colors against [DESIGN.md](DESIGN.md).
 - From Settings, open Appearance and Bottom navigation separately, then return with Back. Hide Contacts and Workout, restart, and restore them. Home and Settings remain accessible. Contact records and Home birthdays survive.
 - Date and contact editors share expandable sheets and the custom calendar. Select a distant year, cancel a picker, and check the previous draft. Check long notes, keyboard access, 200% text, TalkBack, disabled animations and all three themes on the Pixel 8a.
+
+## Milestone 6 acceptance checks
+
+### Automated checks
+
+- Rust round-trips a valid vault document through the backup format. Wrong passwords, header or ciphertext bit flips, truncation, bad magic, version or KDF identifiers, and out-of-bounds KDF parameters all fail without returning data. Password length bounds and the file size cap hold. The decrypted document passes version 2 validation before restore.
+- The encrypted JVM checks cover restore: invalid documents and failed staging leave the prior vault byte-for-byte intact; retry succeeds; reopen shows exactly the backup records.
+
+### User checks on Pixel 8a
+
+- Use a test profile with synthetic records. Export with a password, pick a file location, and confirm the exported file opens after re-entering the password. A wrong password reports failure and changes nothing.
+- Restore on a second device or fresh install: unlock first, pick the backup, enter its password, read the replacement counts, cancel once and verify nothing changed, then confirm and verify every record, note and time matches. Restart and unlock to confirm persistence.
+- Lock during export or restore and verify all sheets close and no partial state appears after unlock. Finish the file picker within one minute or expect a relock; retry after unlocking.
+- Verify the backup file contains no readable names or notes, and that no plaintext temporary file appears in app storage.

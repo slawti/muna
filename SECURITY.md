@@ -4,7 +4,7 @@
 
 Protect dates, contacts, notes, future workout history, keys and backups against unauthorized access, accidental disclosure and damaged or interrupted writes. Assume Android and the device lock are trustworthy. A compromised OS or someone using an already unlocked session can expose data.
 
-The current [vault](app/src/main/java/app/muna/Vault.java) uses an authentication-bound Android Keystore key to wrap a random vault key. `key.v1` holds the wrapped key. `dates.v1` holds AES-GCM ciphertext in app-private, backup-excluded storage. Hardware backing depends on the device. Backup and restore remain unavailable. Losing the device key can permanently lose all records.
+The current [vault](app/src/main/java/app/muna/Vault.java) uses an authentication-bound Android Keystore key to wrap a random vault key. `key.v1` holds the wrapped key. `dates.v1` holds AES-GCM ciphertext in app-private, backup-excluded storage. Hardware backing depends on the device. Portable backups are password-encrypted and user-initiated; losing the device key still loses local records unless a backup exists.
 
 ## Rules for every change
 
@@ -26,6 +26,6 @@ Version 2 keeps the existing encryption and filenames. First authenticated open 
 - Validate legacy input and the converted result. Stage only encrypted output. Verify before atomic replacement. Preserve the prior readable vault on failure. Test repeat attempts, corruption, unknown versions, insufficient space and interruption around commit. Document downgrade limits before shipping.
 - If a database is adopted, cover journals, temporary files, indexes and recovery files under the same protections. Check key management and recovery behavior before migration.
 
-Future portable backups require a versioned, authenticated format, password-based key derivation using reviewed libraries, and validation before restore. Keep the current vault intact on wrong passwords, corruption or cancellation. Obtain explicit approval for replacement semantics first.
+Portable backups use a versioned container: magic, version, KDF identifier and bounded Argon2id parameters (default 64 MiB, 3 passes), a random salt and nonce, then AES-256-GCM ciphertext of the version 2 document with the header as additional authenticated data. Rust validates the decrypted document before restore. Wrong passwords, corruption, unsupported versions and cancellation leave the current vault intact. Restore replaces all records only after an explicit count-bearing confirmation, then re-encrypts under the current device key through the same staged atomic write. Backup files never contain keys. The export file lives wherever the user places it via the system file picker; its confidentiality then depends on that location and the password. There is no password recovery.
 
 Track verification in [PROGRESS.md](PROGRESS.md). Report suspected vulnerabilities privately to the maintainer. Do not publish real records, keys or vault files.

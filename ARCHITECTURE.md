@@ -17,7 +17,7 @@ Use Rust by default for new business rules and native Android for the interface 
 | Android platform (`app/`) | Lifecycle, system authentication, Keystore, device clock and time zone, app-private files and any future notifications. |
 | Vault session | One owner for unlock state, work ordering, durable writes, locking and error handling. Keep key use close to platform cryptography. |
 | JNI adapter | Translate validated, bounded requests and results between Java and Rust. Keep Android types out of business rules. |
-| Rust core (`core/`) | Record validation, identity, calendar and contact rules, sorting, search, workout history and statistics. Future portable backup parsing and format rules belong here. |
+| Rust core (`core/`) | Record validation, identity, calendar and contact rules, sorting, search, workout history and statistics. Portable backup sealing and opening live in `core/src/backup.rs`. |
 
 Keep the activity focused on lifecycle and UI events. Add modules when behavior needs them. Keep portable rules usable in host tests without Android. Avoid parallel Java and Rust implementations of the same rule.
 
