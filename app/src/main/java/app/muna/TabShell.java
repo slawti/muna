@@ -38,19 +38,20 @@ final class TabShell {
         ColorStateList label = new ColorStateList(new int[][]{{android.R.attr.state_selected}, {}},
                 new int[]{palette.accentText, palette.muted});
         LayoutInflater inflater = LayoutInflater.from(pages.getContext());
-        int[] messages = {R.string.contacts_placeholder, R.string.workout_placeholder};
         for (int i = 0; i < tabs.getChildCount(); i++) {
             int index = i;
             Button tab = (Button) tabs.getChildAt(i);
             if (i == 3) {
                 pages.addView(AppearanceSettings.create(activity, pages.getContext()));
-            } else if (i > 0) {
+            } else if (i == 1) {
+                inflater.inflate(R.layout.contacts, pages, true);
+            } else if (i == 2) {
                 View page = inflater.inflate(R.layout.tab_placeholder, pages, false);
                 TextView title = page.findViewById(R.id.page_title);
                 TextView message = page.findViewById(R.id.page_message);
                 title.setText(tab.getText());
                 title.setTextColor(palette.ink);
-                message.setText(messages[i - 1]);
+                message.setText(R.string.workout_placeholder);
                 message.setTextColor(palette.muted);
                 pages.addView(page);
             }

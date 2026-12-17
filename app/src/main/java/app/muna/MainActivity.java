@@ -31,7 +31,7 @@ public final class MainActivity extends Activity {
     private JSONArray dates;
     private LocalDate selected;
     private CancellationSignal prompt;
-    private DatePickerDialog picker;
+    private final List<Dialog> dialogs = new ArrayList<>();
     private long stoppedAt;
     int tabIndex;
 
@@ -79,8 +79,7 @@ public final class MainActivity extends Activity {
     private void lock(String message) {
         if (prompt != null) prompt.cancel();
         prompt = null;
-        if (picker != null) picker.dismiss();
-        picker = null;
+        dismissDialogs();
         dates = null;
         selected = null;
         vault.close();
@@ -127,6 +126,18 @@ public final class MainActivity extends Activity {
         } catch (Exception e) { lock("Could not unlock the vault. Check your device screen lock and try again."); }
     }
 
+    void showSecure(Dialog dialog) {
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.setOnDismissListener(d -> dialogs.remove(dialog));
+        dialogs.add(dialog);
+        dialog.show();
+    }
+
+    private void dismissDialogs() {
+        for (Dialog dialog : new ArrayList<>(dialogs)) dialog.dismiss();
+        dialogs.clear();
+    }
+
     private void showHome() {
         display(R.layout.home);
         TabShell.bind(this, tabIndex);
@@ -138,15 +149,14 @@ public final class MainActivity extends Activity {
             findViewById(R.id.title).requestFocus();
         });
         findViewById(R.id.choose).setOnClickListener(v -> {
-            picker = new DatePickerDialog(v.getContext(), (view, year, month, day) -> {
+            showSecure(new DatePickerDialog(v.getContext(), (view, year, month, day) -> {
                 selected = LocalDate.of(year, month + 1, day);
                 chooseDateLabel();
-            }, selected.getYear(), selected.getMonthValue() - 1, selected.getDayOfMonth());
-            picker.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            picker.show();
+            }, selected.getYear(), selected.getMonthValue() - 1, selected.getDayOfMonth()));
         });
         findViewById(R.id.save).setOnClickListener(v -> save());
         findViewById(R.id.lock).setOnClickListener(v -> lock(""));
+        Contacts.render(this, dates);
         renderDates();
     }
 
@@ -159,6 +169,7 @@ public final class MainActivity extends Activity {
         ScrollView home = findViewById(R.id.home_scroll);
         ViewGroup pages = findViewById(R.id.pages);
         int homeY = home.getScrollY();
+        int contactsY = findViewById(R.id.contacts_scroll).getScrollY();
         int settingsY = pages.getChildAt(tabIndex).getScrollY();
         boolean editing = findViewById(R.id.editor).getVisibility() == View.VISIBLE;
         String draft = ((EditText)findViewById(R.id.title)).getText().toString();
@@ -172,6 +183,7 @@ public final class MainActivity extends Activity {
             ((EditText)findViewById(R.id.title)).setText(draft);
         }
         restoreScroll(findViewById(R.id.home_scroll), homeY);
+        restoreScroll(findViewById(R.id.contacts_scroll), contactsY);
         ViewGroup newPages = findViewById(R.id.pages);
         restoreScroll(newPages.getChildAt(tabIndex), settingsY);
     }
@@ -191,20 +203,32 @@ public final class MainActivity extends Activity {
         EditText input = findViewById(R.id.title);
         String title = input.getText().toString().trim();
         if (title.isEmpty()) { input.setError("Enter a date name"); return; }
+        if (!update(-1, new JSONObject(Map.of("title", title, "date", selected.toString())))) return;
+        getSystemService(android.view.inputmethod.InputMethodManager.class)
+                .hideSoftInputFromWindow(input.getWindowToken(), 0);
+        input.setText("");
+        findViewById(R.id.editor).setVisibility(View.GONE);
+        findViewById(R.id.home_scroll).setVisibility(View.VISIBLE);
+        findViewById(R.id.add).setVisibility(View.VISIBLE);
+    }
+
+    boolean update(int index, JSONObject replacement) {
+        if (dates == null) return false;
         try {
             JSONArray next = new JSONArray(dates.toString());
-            next.put(new JSONObject().put("title", title).put("date", selected.toString()));
+            if (index == -1) next.put(replacement);
+            else if (replacement == null) next.remove(index);
+            else next.put(index, replacement);
             byte[] data = next.toString().getBytes(StandardCharsets.UTF_8);
             try { vault.save(data); } finally { Arrays.fill(data, (byte)0); }
             dates = next;
-            getSystemService(android.view.inputmethod.InputMethodManager.class)
-                    .hideSoftInputFromWindow(input.getWindowToken(), 0);
-            input.setText("");
-            findViewById(R.id.editor).setVisibility(android.view.View.GONE);
-            findViewById(R.id.home_scroll).setVisibility(android.view.View.VISIBLE);
-            findViewById(R.id.add).setVisibility(android.view.View.VISIBLE);
-            renderDates();
-        } catch (Exception e) { Toast.makeText(this, "Could not save the date. Try again.", Toast.LENGTH_LONG).show(); }
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.save_failed, Toast.LENGTH_LONG).show();
+            return false;
+        }
+        Contacts.render(this, dates);
+        renderDates();
+        return dates != null;
     }
 
     private void renderDates() {
@@ -233,6 +257,7 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out) { /* Never serialize private UI. */ }
 
     @Override protected void onDestroy() {
+        dismissDialogs();
         unregisterReceiver(changes);
         handler.removeCallbacks(expire);
         if (prompt != null) prompt.cancel();

@@ -1,0 +1,20 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:importantForAutofill="noExcludeDescendants" android:saveEnabled="false"
+    android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:orientation="vertical" android:paddingHorizontal="20dp"
+        android:layout_width="match_parent" android:layout_height="wrap_content">
+        <EditText android:id="@+id/contact_name" android:hint="@string/contact_name"
+            android:inputType="textPersonName|textCapWords|textNoSuggestions" android:imeOptions="flagNoPersonalizedLearning"
+            android:maxLength="120" android:saveEnabled="false" android:minHeight="48dp"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/birthday" android:textAllCaps="false" android:minHeight="48dp"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/remove_birthday" android:text="@string/remove_birthday" android:textAllCaps="false" android:minHeight="48dp"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <EditText android:id="@+id/contact_notes" android:hint="@string/contact_notes" android:minLines="3" android:gravity="top|start"
+            android:inputType="textMultiLine|textCapSentences|textNoSuggestions" android:imeOptions="flagNoPersonalizedLearning"
+            android:maxLength="4096" android:saveEnabled="false" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/delete_contact" android:text="@string/delete_contact" android:textAllCaps="false" android:minHeight="48dp"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+    </LinearLayout>
+</ScrollView>

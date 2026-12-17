@@ -1,0 +1,15 @@
+<resources>
+    <string name="contacts_empty">Add a contact to keep private notes. Birthdays appear on Home every year.</string>
+    <string name="add_contact">Add a contact</string>
+    <string name="edit_contact">Edit contact</string>
+    <string name="contact_name">Name</string>
+    <string name="missing_name">Enter a name</string>
+    <string name="contact_notes">Private notes</string>
+    <string name="add_birthday">Add birthday</string>
+    <string name="contact_birthday">Birthday: %1$s</string>
+    <string name="remove_birthday">Remove birthday</string>
+    <string name="delete_contact">Delete contact</string>
+    <string name="confirm_contact">Delete %1$s and any saved notes and birthday?</string>
+    <string name="save_contact">Save</string>
+    <string name="save_failed">Could not save changes. Try again.</string>
+</resources>

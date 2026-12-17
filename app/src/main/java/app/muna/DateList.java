@@ -16,6 +16,8 @@ import java.util.Comparator;
 import java.util.List;
 
 final class DateList {
+    private static native int birthdayDaysUntil(int todayYear, int todayDay, int leapBirthdayDay);
+
     private static final class Entry {
         final String title, date;
         final long remaining;
@@ -29,12 +31,22 @@ final class DateList {
 
     static void render(LinearLayout list, JSONArray dates, int today) throws JSONException {
         Context context = list.getContext();
+        LocalDate todayDate = LocalDate.ofEpochDay(today);
         DateTimeFormatter format = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
                 .withLocale(list.getResources().getConfiguration().getLocales().get(0));
         List<Entry> upcoming = new ArrayList<>(), past = new ArrayList<>();
         for (int i = 0; i < dates.length(); i++) {
             JSONObject record = dates.getJSONObject(i);
             try {
+                if (record.has("name")) {
+                    if (record.isNull("birthday")) continue;
+                    LocalDate birthday = LocalDate.parse(record.getString("birthday"));
+                    int remaining = birthdayDaysUntil(todayDate.getYear(), todayDate.getDayOfYear(),
+                            birthday.withYear(2000).getDayOfYear());
+                    String title = context.getString(R.string.birthday_title, record.getString("name"));
+                    upcoming.add(new Entry(title, format.format(todayDate.plusDays(remaining)), remaining));
+                    continue;
+                }
                 LocalDate date = LocalDate.parse(record.getString("date"));
                 long remaining = MainActivity.daysUntil(today, Math.toIntExact(date.toEpochDay()));
                 (remaining < 0 ? past : upcoming).add(new Entry(record.getString("title"), format.format(date), remaining));
@@ -73,7 +85,7 @@ final class DateList {
         }
     }
 
-    private static LinearLayout card(LinearLayout list, Appearance palette) {
+    static LinearLayout card(LinearLayout list, Appearance palette) {
         LinearLayout row = new LinearLayout(list.getContext());
         row.setOrientation(LinearLayout.VERTICAL);
         int space = list.getResources().getDimensionPixelSize(R.dimen.date_row_space);
@@ -90,7 +102,7 @@ final class DateList {
         return row;
     }
 
-    private static TextView text(LinearLayout row, String label, int appearance, int color) {
+    static TextView text(LinearLayout row, String label, int appearance, int color) {
         TextView text = new TextView(row.getContext());
         text.setTextAppearance(appearance);
         text.setTextColor(color);
