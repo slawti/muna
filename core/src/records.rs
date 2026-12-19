@@ -88,14 +88,10 @@ fn minute(text: &str) -> Option<i32> {
     (hour < 24 && min < 60).then_some(i32::from(hour) * 60 + i32::from(min))
 }
 
-struct Projection<'a, 'de>(
-    NaiveDate,
-    Option<i64>,
-    Option<&'a mut Vec<Record<'de>>>,
-    i32,
-);
+// Parse once: validation, ordered projection and the borrowed rows all come from the same pass.
+struct Scan<'a, 'de>(NaiveDate, Option<i64>, Option<&'a mut Vec<Record<'de>>>, i32);
 
-impl<'de> Visitor<'de> for Projection<'_, 'de> {
+impl<'de> Visitor<'de> for Scan<'_, 'de> {
     type Value = Vec<i32>;
 
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -104,7 +100,7 @@ impl<'de> Visitor<'de> for Projection<'_, 'de> {
 
     fn visit_seq<A: SeqAccess<'de>>(mut self, mut records: A) -> Result<Self::Value, A::Error> {
         let today = self.0;
-        let mut result = vec![0];
+        let mut contacts = Vec::new();
         let mut home = Vec::new();
         let mut ids = std::collections::HashSet::new();
         let invalid = || A::Error::custom("invalid record");
@@ -134,21 +130,17 @@ impl<'de> Visitor<'de> for Projection<'_, 'de> {
                 &record.birthday,
             ) {
                 (Some(_), None, None, None, birthday) => {
-                    if self.2.is_none() {
-                        result.push(index);
-                    }
+                    contacts.push(index);
                     if let Some(Some(text)) = birthday {
                         let birthday = date(text)
                             .and_then(|d| d.with_year(2000))
                             .ok_or_else(invalid)?;
-                        if self.2.is_none() {
-                            let days = crate::birthday_days_until(
-                                today.year(),
-                                today.ordinal() as i32,
-                                birthday.ordinal() as i32,
-                            );
-                            home.push((!index, days, 1440));
-                        }
+                        let days = crate::birthday_days_until(
+                            today.year(),
+                            today.ordinal() as i32,
+                            birthday.ordinal() as i32,
+                        );
+                        home.push((!index, days, 1440));
                     }
                 }
                 (None, Some(_), Some(text), time, None) => {
@@ -160,10 +152,8 @@ impl<'de> Visitor<'de> for Projection<'_, 'de> {
                         None => 1440,
                     };
                     let event = date(text).ok_or_else(invalid)?;
-                    if self.2.is_none() {
-                        let days = crate::days_until(today.to_epoch_days(), event.to_epoch_days());
-                        home.push((index, i32::try_from(days).map_err(|_| invalid())?, at));
-                    }
+                    let days = crate::days_until(today.to_epoch_days(), event.to_epoch_days());
+                    home.push((index, i32::try_from(days).map_err(|_| invalid())?, at));
                 }
                 _ => return Err(invalid()),
             }
@@ -171,7 +161,6 @@ impl<'de> Visitor<'de> for Projection<'_, 'de> {
                 rows.push(record);
             }
         }
-        result[0] = result.len() as i32 - 1;
         let past = |days, at| days < 0 || (days == 0 && at <= self.3);
         home.sort_by_key(|&(_, days, at)| {
             if past(days, at) {
@@ -180,6 +169,9 @@ impl<'de> Visitor<'de> for Projection<'_, 'de> {
                 (false, days, at)
             }
         });
+        let mut result = Vec::with_capacity(1 + contacts.len() + 2 * home.len());
+        result.push(contacts.len() as i32);
+        result.extend(contacts);
         // Negative days mark Past, including elapsed times on the current day.
         result.extend(home.into_iter().flat_map(|(index, days, at)| {
             [
@@ -231,12 +223,7 @@ pub fn project_at(json: &[u8], today: i32, now: i32) -> Option<Vec<i32>> {
     };
     let mut input = serde_json::Deserializer::from_slice(array);
     let result = input
-        .deserialize_seq(Projection(
-            NaiveDate::from_epoch_days(today)?,
-            next,
-            None,
-            now,
-        ))
+        .deserialize_seq(Scan(NaiveDate::from_epoch_days(today)?, next, None, now))
         .ok()?;
     input.end().ok()?;
     Some(result)
@@ -264,9 +251,66 @@ fn encode(records: &[impl serde::Serialize], next: i64) -> Option<Vec<u8>> {
 
 pub struct Change {
     pub data: Vec<u8>,
-    pub projection: Vec<i32>,
+    pub table: Vec<u8>,
     pub index: i32,
     pub id: i64,
+}
+
+fn put_text(out: &mut Vec<u8>, text: Option<&str>) {
+    match text {
+        Some(value) => {
+            out.extend_from_slice(&(value.len() as i32).to_be_bytes());
+            out.extend_from_slice(value.as_bytes());
+        }
+        None => out.extend_from_slice(&(-1i32).to_be_bytes()),
+    }
+}
+
+/// One blob for Java: projection, then record count, then ID and six nullable texts per row.
+fn blob(projection: &[i32], rows: &[Record]) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(&(projection.len() as i32).to_be_bytes());
+    for value in projection {
+        out.extend_from_slice(&value.to_be_bytes());
+    }
+    out.extend_from_slice(&(rows.len() as i32).to_be_bytes());
+    for row in rows {
+        out.extend_from_slice(&row.id.unwrap_or(0).to_be_bytes());
+        for text in [
+            row.title.as_deref(),
+            row.name.as_deref(),
+            row.date.as_deref(),
+            row.time.as_deref(),
+            row.notes.as_deref(),
+        ] {
+            put_text(&mut out, text);
+        }
+        put_text(&mut out, row.birthday.as_ref().and_then(|value| value.as_deref()));
+    }
+    out
+}
+
+/// Validated version 2 input only. Java decodes the blob without building a JSON tree.
+pub fn view_at(json: &[u8], today: i32, now: i32) -> Option<Vec<u8>> {
+    if json.len() > MAX_BYTES || !(0..1440).contains(&now) {
+        return None;
+    }
+    let vault: Vault = serde_json::from_slice(json).ok()?;
+    if vault.version != 2 || vault.next_id < 1 {
+        return None;
+    }
+    let mut rows = Vec::new();
+    let mut input = serde_json::Deserializer::from_str(vault.records.get());
+    let projection = input
+        .deserialize_seq(Scan(
+            NaiveDate::from_epoch_days(today)?,
+            Some(vault.next_id),
+            Some(&mut rows),
+            now,
+        ))
+        .ok()?;
+    input.end().ok()?;
+    Some(blob(&projection, &rows))
 }
 
 /// A draft has no ID. -1 adds it; a missing draft deletes an existing ID.
@@ -283,13 +327,14 @@ pub fn edit_at(json: &[u8], id: i64, draft: Option<&[u8]>, today: i32, now: i32)
     // Validate even the row being removed. Never repair malformed input by deleting it.
     let mut input = serde_json::Deserializer::from_str(vault.records.get());
     input
-        .deserialize_seq(Projection(
+        .deserialize_seq(Scan(
             NaiveDate::from_epoch_days(today)?,
             Some(next),
             Some(&mut rows),
             now,
         ))
         .ok()?;
+    input.end().ok()?;
     let assigned = if id == -1 { next } else { id };
     let replacement = match draft {
         Some(bytes) => {
@@ -322,10 +367,10 @@ pub fn edit_at(json: &[u8], id: i64, draft: Option<&[u8]>, today: i32, now: i32)
         }
     }
     let data = encode(&rows, next)?;
-    let projection = project_at(&data, today, now)?;
+    let table = view_at(&data, today, now)?;
     Some(Change {
         data,
-        projection,
+        table,
         index: index as i32,
         id: assigned,
     })
@@ -337,6 +382,14 @@ mod tests {
 
     fn edit(json: &[u8], id: i64, draft: Option<&[u8]>, today: i32) -> Option<Change> {
         edit_at(json, id, draft, today, 0)
+    }
+
+    // The blob starts with the projection length and its values.
+    fn projection(view: &[u8]) -> Vec<i32> {
+        let len = i32::from_be_bytes(view[0..4].try_into().unwrap()) as usize;
+        (0..len)
+            .map(|i| i32::from_be_bytes(view[4 + i * 4..8 + i * 4].try_into().unwrap()))
+            .collect()
     }
 
     #[test]
@@ -354,7 +407,7 @@ mod tests {
             840,
         )
         .unwrap();
-        assert_eq!(changed.projection, [0, 0, 0, 1, 0, 2, -1]);
+        assert_eq!(projection(&changed.table), [0, 0, 0, 1, 0, 2, -1]);
         assert!(std::str::from_utf8(&changed.data)
             .unwrap()
             .contains("private"));
@@ -379,7 +432,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!((changed.index, changed.id), (1, 2));
-        assert_eq!(changed.projection, [2, 0, 1, !1, 0]);
+        assert_eq!(projection(&changed.table), [2, 0, 1, !1, 0]);
         let doc: serde_json::Value = serde_json::from_slice(&changed.data).unwrap();
         assert_eq!(doc["records"][0]["notes"], "x\ny");
         assert!(doc["records"][0].get("birthday").unwrap().is_null());
@@ -387,7 +440,7 @@ mod tests {
         let date = br#"{"title":"Today","date":"1970-01-01"}"#;
         let added = edit(&removed.data, -1, Some(date), 0).unwrap();
         assert_eq!((added.id, added.index), (3, 1));
-        assert_eq!(added.projection, [1, 0, 1, 0]);
+        assert_eq!(projection(&added.table), [1, 0, 1, 0]);
         assert!(edit(&added.data, 2, None, 0).is_none());
         assert!(edit(&added.data, 1, Some(date), 0).is_none());
     }
@@ -421,6 +474,44 @@ mod tests {
         }
         let original: serde_json::Value = serde_json::from_slice(input).unwrap();
         assert_eq!(doc["records"], original);
+    }
+
+    #[test]
+    fn view_blob_carries_projection_and_display_text() {
+        let data = br#"{"version":2,"nextId":4,"records":[{"id":1,"title":"A","date":"1970-01-01","time":"14:00"},{"id":2,"name":"Ada","birthday":"2000-02-29","notes":"tea"},{"id":3,"title":"B","date":"1969-12-31"}]}"#;
+        let view = view_at(data, 0, 540).unwrap();
+        let expected = project_at(data, 0, 540).unwrap();
+        let len = i32::from_be_bytes(view[0..4].try_into().unwrap()) as usize;
+        assert_eq!(len, expected.len());
+        for (i, value) in expected.iter().enumerate() {
+            let start = 4 + i * 4;
+            assert_eq!(i32::from_be_bytes(view[start..start + 4].try_into().unwrap()), *value);
+        }
+        let mut at = 4 + len * 4;
+        let count = i32::from_be_bytes(view[at..at + 4].try_into().unwrap());
+        at += 4;
+        assert_eq!(count, 3);
+        let mut texts = Vec::new();
+        for _ in 0..count {
+            at += 8; // ID
+            for _ in 0..6 {
+                let len = i32::from_be_bytes(view[at..at + 4].try_into().unwrap());
+                at += 4;
+                texts.push(if len < 0 {
+                    None
+                } else {
+                    let text = std::str::from_utf8(&view[at..at + len as usize]).unwrap();
+                    at += len as usize;
+                    Some(text.to_string())
+                });
+            }
+        }
+        assert_eq!(at, view.len());
+        assert_eq!(texts[0].as_deref(), Some("A"));
+        assert_eq!(texts[7].as_deref(), Some("Ada"));
+        assert_eq!(texts[10].as_deref(), Some("tea"));
+        assert_eq!(texts[11].as_deref(), Some("2000-02-29"));
+        assert!(view_at(br#"{"version":2,"nextId":1,"records":[{"name":"A"}]}"#, 0, 0).is_none());
     }
 
     #[test]

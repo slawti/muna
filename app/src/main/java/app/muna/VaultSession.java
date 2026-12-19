@@ -6,13 +6,11 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import javax.crypto.Cipher;
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 final class VaultSession {
     private final Vault vault;
-    private JSONArray records;
-    private int[] projection;
+    private Records records;
     private int today;
     private int minute;
     private byte[] document;
@@ -21,16 +19,14 @@ final class VaultSession {
 
     void revoke() { vault.revoke(); }
 
-    // Published objects are read-only. Each edit builds a fresh array and projection.
+    // Published objects are read-only. Each edit builds a fresh view.
     static final class Snapshot {
-        final JSONArray records;
-        final int[] projection;
+        final Records records;
         final int today;
         final boolean newVault;
 
         Snapshot(VaultSession session) {
             records = session.records;
-            projection = session.projection;
             today = session.today;
             newVault = session.vault.createdOnOpen();
         }
@@ -43,13 +39,22 @@ final class VaultSession {
         return vault.prepare();
     }
 
+    private static int day() { return Math.toIntExact(LocalDateTime.now().toLocalDate().toEpochDay()); }
+
+    private static int minute() { return LocalDateTime.now().toLocalTime().toSecondOfDay() / 60; }
+
+    // Null when Rust rejects the document; callers translate that into an IOException.
+    private static Records read(byte[] data, int day, int at) {
+        Records view = Records.decode(Rules.view(data, day, at));
+        if (view == null) throw new IllegalArgumentException();
+        return view;
+    }
+
     void open(Cipher authenticated) throws Exception {
         byte[] data = vault.open(authenticated);
         byte[] converted = null;
         try {
-            LocalDateTime now = LocalDateTime.now();
-            int day = Math.toIntExact(now.toLocalDate().toEpochDay());
-            int at = now.toLocalTime().toSecondOfDay() / 60;
+            int day = day(), at = minute();
             int start = 0;
             while (start < data.length && Character.isWhitespace(data[start])) start++;
             if (start < data.length && data[start] == '[') {
@@ -57,12 +62,12 @@ final class VaultSession {
                 if (converted == null) throw new IOException("Invalid legacy vault");
             }
             byte[] current = converted == null ? data : converted;
-            int[] rows = validated(current, day, at);
-            JSONArray loaded = new JSONObject(new String(current, StandardCharsets.UTF_8)).getJSONArray("records");
-            if (converted != null && loaded.length() > 0) vault.save(converted);
-            records = loaded;
+            Records view;
+            try { view = read(current, day, at); }
+            catch (IllegalArgumentException e) { throw new IOException("Invalid records"); }
+            if (converted != null && view.rows.length > 0) vault.save(converted);
+            records = view;
             document = current;
-            projection = rows;
             today = day;
             minute = at;
         } finally {
@@ -73,28 +78,19 @@ final class VaultSession {
 
     void update(long id, JSONObject replacement) throws Exception {
         if (!isOpen() || (id == -1 && replacement == null)) throw new IOException();
-        LocalDateTime now = LocalDateTime.now();
-        int day = Math.toIntExact(now.toLocalDate().toEpochDay());
-        int at = now.toLocalTime().toSecondOfDay() / 60;
+        int day = day(), at = minute();
         byte[] draft = replacement == null ? null : replacement.toString().getBytes(StandardCharsets.UTF_8);
         Rules.Change change;
         try { change = Rules.edit(document, id, draft, day, at); }
         finally { if (draft != null) Arrays.fill(draft, (byte)0); }
         if (change == null) throw new IOException("Invalid edit");
+        Records view = Records.decode(change.view);
+        if (view == null) throw new IOException("Invalid edit");
         try {
-            // Mirror the Rust change for the UI without parsing the whole document again.
-            JSONArray next = new JSONArray();
-            JSONObject changed = replacement == null ? null : new JSONObject(replacement.toString()).put("id", change.id);
-            for (int i = 0; i < records.length(); i++) {
-                if (i != change.index) next.put(records.getJSONObject(i));
-                else if (changed != null) next.put(changed);
-            }
-            if (change.index == records.length()) next.put(changed);
             vault.save(change.data);
             Arrays.fill(document, (byte)0);
             document = change.data;
-            records = next;
-            projection = change.projection;
+            records = view;
             today = day;
             minute = at;
         } finally {
@@ -102,25 +98,20 @@ final class VaultSession {
         }
     }
 
-    private static int[] validated(byte[] data, int day, int at) throws IOException {
-        int[] rows = Rules.project(data, day, at);
-        if (rows == null) throw new IOException("Invalid records");
-        return rows;
-    }
-
     void refreshDay() throws Exception {
-        LocalDateTime now = LocalDateTime.now();
-        int day = Math.toIntExact(now.toLocalDate().toEpochDay());
-        int at = now.toLocalTime().toSecondOfDay() / 60;
+        int day = day(), at = minute();
         if (today == day && minute == at) return;
-        int[] rows = validated(document, day, at);
-        if (today != day || !Arrays.equals(rows, projection)) projection = rows;
+        Records view;
+        try { view = read(document, day, at); }
+        catch (IllegalArgumentException e) { throw new IOException("Invalid records"); }
+        // Same rows: keep the decoded texts and replace only the order.
+        records = view.ids.length == records.ids.length && Arrays.equals(view.ids, records.ids)
+                ? records.withProjection(view.projection) : view;
         today = day;
         minute = at;
     }
 
-    JSONArray records() { return records; }
-    int[] projection() { return projection; }
+    Records records() { return records; }
     int today() { return today; }
 
     byte[] documentCopy() { return document.clone(); }
@@ -128,16 +119,14 @@ final class VaultSession {
     // Takes ownership of data; it becomes the committed document and is cleared on close.
     void restore(byte[] data) throws Exception {
         if (!isOpen()) throw new IOException();
-        LocalDateTime now = LocalDateTime.now();
-        int day = Math.toIntExact(now.toLocalDate().toEpochDay());
-        int at = now.toLocalTime().toSecondOfDay() / 60;
-        int[] rows = validated(data, day, at);
-        JSONArray loaded = new JSONObject(new String(data, StandardCharsets.UTF_8)).getJSONArray("records");
+        int day = day(), at = minute();
+        Records view;
+        try { view = read(data, day, at); }
+        catch (IllegalArgumentException e) { throw new IOException("Invalid records"); }
         vault.save(data);
         Arrays.fill(document, (byte)0);
         document = data;
-        records = loaded;
-        projection = rows;
+        records = view;
         today = day;
         minute = at;
     }
@@ -146,7 +135,6 @@ final class VaultSession {
         if (document != null) Arrays.fill(document, (byte)0);
         document = null;
         records = null;
-        projection = null;
         vault.close();
     }
 }

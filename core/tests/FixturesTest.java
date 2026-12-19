@@ -27,7 +27,9 @@ final class FixturesTest {
             assert leap.getString("name").equals(notes.getString("name"));
             assert !notes.has("birthday") && notes.getString("notes").length() >= 4096;
 
-            int[] projection = Rules.project(data, today, 0);
+            Records view = Records.decode(Rules.view(data, today, 0));
+            int[] projection = view.projection;
+            assert view.rows.length == count && view.ids[0] == 1 && view.ids[count - 1] == count;
             assert projection != null && projection[0] == count / 2;
             int home = 1 + projection[0];
             assert projection.length == home + 2 * (3 * count / 4);
@@ -40,8 +42,9 @@ final class FixturesTest {
                     .put("date", first.getString("date"));
             Rules.Change change = Rules.edit(data, 1, draft.toString().getBytes(StandardCharsets.UTF_8), today, 0);
             assert change != null && change.id == 1 && change.index == 0;
-            assert Arrays.equals(projection, change.projection);
-            assert Arrays.equals(projection, Rules.project(change.data, today, 0));
+            Records changedView = Records.decode(change.view);
+            assert Arrays.equals(projection, changedView.projection);
+            assert changedView.rows[0].get(Records.TITLE).equals("Edited benchmark event");
             JSONObject edited = new JSONObject(new String(change.data, StandardCharsets.UTF_8));
             JSONArray saved = edited.getJSONArray("records");
             assert edited.getInt("nextId") == count + 1 && saved.length() == count;

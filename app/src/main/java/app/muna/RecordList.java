@@ -10,8 +10,6 @@ import android.widget.BaseAdapter;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
-import org.json.JSONArray;
-import org.json.JSONObject;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.Locale;
@@ -23,7 +21,10 @@ abstract class RecordList extends BaseAdapter {
     final DateTimeFormatter dateFormat;
     final Locale locale;
     ListRows rows;
-    private JSONArray records;
+    private String query = "";
+    private Records records;
+    private boolean contacts;
+    private Search search;
 
     RecordList(ListView list) {
         Motion.preferHighRate(list);
@@ -36,9 +37,11 @@ abstract class RecordList extends BaseAdapter {
         list.setSaveEnabled(false);
     }
 
-    void submit(ListView list, JSONArray records, ListRows rows, Consumer<JSONObject> edit) {
+    void submit(ListView list, Records records, boolean contacts, Consumer<Records.Record> edit) {
         this.records = records;
-        this.rows = rows;
+        this.contacts = contacts;
+        search = null;
+        rows = new ListRows(filter(records, query), contacts);
         if (list.getAdapter() == null) list.setAdapter(this);
         else notifyDataSetChanged();
         list.setOnItemClickListener((parent, view, position, id) -> {
@@ -47,15 +50,33 @@ abstract class RecordList extends BaseAdapter {
         });
     }
 
+    void setQuery(ListView list, String query) {
+        if (query.equals(this.query)) return;
+        this.query = query;
+        rows = new ListRows(filter(records, query), contacts);
+        notifyDataSetChanged();
+        if (query.trim().isEmpty()) list.setSelection(0);
+    }
+
+    private int[] filter(Records records, String query) {
+        if (query.trim().isEmpty()) return records.projection;
+        // shortcut: the first keystroke builds the lowercase index on the UI thread.
+        if (search == null) search = new Search(records, context.getString(R.string.birthday_title));
+        return search.filter(records.projection, contacts, query);
+    }
+
+    boolean searching() { return !query.trim().isEmpty(); }
+
     @Override public int getCount() { return rows.count; }
     @Override public boolean hasStableIds() { return true; }
     @Override public boolean areAllItemsEnabled() { return false; }
     @Override public boolean isEnabled(int position) { return rows.enabled(position); }
-    @Override public JSONObject getItem(int position) {
-        return isEnabled(position) ? records.optJSONObject(rows.index(position)) : null;
+    // Labels have no record; the click handler checks the row type before using it.
+    @Override public Records.Record getItem(int position) {
+        return isEnabled(position) ? records.rows[rows.index(position)] : Records.NONE;
     }
     @Override public long getItemId(int position) {
-        return isEnabled(position) ? getItem(position).optLong("id") : -getItemViewType(position) - 2L;
+        return isEnabled(position) ? getItem(position).id : -getItemViewType(position) - 2L;
     }
 
     @Override public int getViewTypeCount() { return 5; }
@@ -75,7 +96,7 @@ abstract class RecordList extends BaseAdapter {
             label.setAccessibilityHeading(type != 2);
             if (type == 0) label.setText(rows.contacts ? R.string.tab_contacts : R.string.home);
             else if (type == 1) label.setText(R.string.date_past);
-            else label.setText(rows.contacts ? R.string.contacts_empty : rows.past < 0
+            else label.setText(searching() ? R.string.search_none : rows.contacts ? R.string.contacts_empty : rows.past < 0
                     ? R.string.date_empty : R.string.date_no_upcoming);
             return label;
         }
@@ -85,7 +106,7 @@ abstract class RecordList extends BaseAdapter {
         return card;
     }
 
-    abstract void bind(Card card, JSONObject record, int position);
+    abstract void bind(Card card, Records.Record record, int position);
 
     final class Card extends LinearLayout {
         long id;

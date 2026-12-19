@@ -2,6 +2,18 @@
 
 **Milestone 7 in verification.** Portability and accessibility checks remain in [PLAN.md](PLAN.md).
 
+## Rust view blob (2026-12-19, host only)
+
+Unlock no longer rebuilds the whole document as a `JSONObject` tree. Rust now emits one binary blob per open and per edit: the ordered projection, then each record's ID and six nullable UTF-8 texts. `Records` in Java decodes it directly, so the previous redundant parse, the mirrored edit array and the per-row JSON lookups are gone. Validation, ordering and display fields come from one Rust pass, and Rust tests assert the blob against the previous projection.
+
+Host timings, median: 1,000 records 1 ms for Rust view plus decode versus 5 ms for the old Java parse; 10,000 records 15 ms versus 38 ms. The 10,000-record Rust batch total is now about 19.6 ms, of which the 4 KB-per-record note fixture is a large part. `SearchTest`, `FixturesTest`, the encrypted JVM checks and 28 Rust tests pass. Debug APK built and installed. Device checks pending.
+
+## Search, quiet list controls and fast scroll (2026-12-19)
+
+Fast scroll was tried and removed: an accidental edge touch teleported the list. Replaced the filled “Add a date” and “Add a contact” buttons with one quiet header row at the top of each list: a borderless search field plus a small tinted “+”. Removed the Muna masthead from Home, so the search row now uses that vertical space; the lock button is gone and locking stays automatic. Search filters the tab in front of you; Home matches titles, times, notes and the words its rows display such as “birthday”. Lowercase search text is built once per search session, then each keystroke only scans it. Row order still comes from the Rust projection.
+
+Unlock cost measured on the host at 10,000 records: Rust projection 9 ms, Java `JSONObject` parse of the same document 33 ms. The Java parse is the larger half at that size. Local checks: 27 Rust tests passed, two timing tests ignored, `SearchTest` passed under `java -ea`, debug APK built and installed on the Pixel. Device behaviour not yet confirmed.
+
 ## Theme contrast and clear all (2026-12-19)
 
 Pixel 8a: user confirmed the darker dark mode, the lifted OLED blocks and both Clear all confirmations work. Clearing keeps theme and tabs and stays empty after restart.

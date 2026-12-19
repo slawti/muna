@@ -39,7 +39,9 @@ Work in small, independently verified steps. Preserve the existing Contacts buil
 - [x] Verify the welcome prompt appears on first unlock after a fresh install on Pixel 8a.
 - [x] Verify restored records persist after reopening Muna and the welcome prompt stays dismissed.
 - [x] Verify all themes, the new dark and OLED contrast and Clear all records on Pixel 8a.
-- [ ] Check large-list navigation in every theme and verify the backup file exposes no plaintext. Open one backup in a reader or hex viewer.
+- [x] Check large-list scrolling on Pixel 8a. Fast scroll was removed: an accidental touch on the right edge teleported the list.
+- [x] Confirm a sealed backup exposes no readable titles, names, notes or schema keys (host check).
+- [ ] Verify search filtering, the quiet list header (no masthead) and the removed Lock button on Pixel 8a.
 
 ## Milestone 4 — Home, editors and Settings
 

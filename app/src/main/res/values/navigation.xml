@@ -22,6 +22,8 @@
     <dimen name="tab_highlight_radius">14dp</dimen>
     <dimen name="tab_highlight_stroke">1dp</dimen>
     <string name="add_date">Add a date</string>
+    <string name="search_hint">Search</string>
+    <string name="search_none">Nothing found</string>
     <style name="TabButton" parent="android:style/Widget.Material.Button.Borderless">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>

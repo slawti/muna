@@ -53,6 +53,7 @@
 - A fresh install uses Dark and Blue (`#44658B`). Upgrade preserves explicit theme and accent choices. Reset appearance restores Dark and Blue without changing tab visibility or vault data.
 - Apply a preset, a visually selected color and a valid hex color. Each survives restart. Invalid hex cannot be applied. Verify readable previews, selected states and logo colors against [DESIGN.md](DESIGN.md).
 - From Settings, open Appearance and Bottom navigation separately, then return with Back. Hide Contacts and Workout, restart, and restore them. Home and Settings remain accessible. Contact records and Home birthdays survive.
+- Home and Contacts show one quiet header row at the top of the page: a borderless search field and a small “+”, with no separate app title bar. Type part of a title, name, time, note or a word the row displays (“birthday”) and confirm only matching rows remain, in the same order. Clear the field and confirm the full list returns. No-match shows “Nothing found”. Adding a date or contact still opens the editor. No manual Lock button appears; locking stays automatic. Dragging along the right screen edge must not jump the list.
 - Date and contact editors share expandable sheets and the custom calendar. Select a distant year, cancel a picker, and check the previous draft. Check long notes, keyboard access, disabled animations and all three themes on the Pixel 8a.
 
 ## Milestone 6 acceptance checks
@@ -61,6 +62,7 @@
 
 - Rust round-trips a valid vault document through the backup format. Wrong passwords, header or ciphertext bit flips, truncation, bad magic, version or KDF identifiers, and out-of-bounds KDF parameters all fail without returning data. Password length bounds and the file size cap hold. The decrypted document passes version 2 validation before restore.
 - The encrypted JVM checks cover restore: invalid documents and failed staging leave the prior vault byte-for-byte intact; retry succeeds; reopen shows exactly the backup records.
+- Rust's view blob carries the same projection as before plus every display text, and Java rejects a truncated or oversized blob instead of showing partial rows.
 
 ### User checks on Pixel 8a
 

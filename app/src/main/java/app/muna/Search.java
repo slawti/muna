@@ -1,0 +1,58 @@
+package app.muna;
+
+import java.util.Arrays;
+import java.util.Locale;
+
+// Filters the Rust projection; indices still refer to the unfiltered record array.
+// Built once per search session so each keystroke scans precomputed lowercase text.
+final class Search {
+    private final String[] text;
+
+    // The label makes words the list actually shows, such as "birthday", searchable.
+    Search(Records records, String label) {
+        String birthday = label.toLowerCase(Locale.ROOT);
+        text = new String[records.rows.length];
+        for (int i = 0; i < text.length; i++) {
+            Records.Record row = records.rows[i];
+            StringBuilder line = new StringBuilder();
+            for (int field : new int[]{Records.TITLE, Records.NAME, Records.TIME, Records.NOTES}) {
+                line.append(row.get(field)).append('\n');
+            }
+            if (row.has(Records.BIRTHDAY)) line.append(birthday);
+            text[i] = line.toString().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    int[] filter(int[] projection, boolean contacts, String query) {
+        String needle = query.trim().toLowerCase(Locale.ROOT);
+        if (needle.isEmpty()) return projection;
+        if (contacts) {
+            int count = projection[0];
+            int[] result = new int[1 + count];
+            int kept = 0;
+            for (int i = 0; i < count; i++) {
+                int index = projection[1 + i];
+                if (matches(index, needle)) result[++kept] = index;
+            }
+            result[0] = kept;
+            return Arrays.copyOf(result, kept + 1);
+        }
+        int start = 1 + projection[0];
+        int size = (projection.length - start) / 2;
+        int[] result = new int[1 + 2 * size];
+        int kept = 0;
+        for (int i = 0; i < size; i++) {
+            int index = projection[start + 2 * i];
+            if (!matches(index < 0 ? ~index : index, needle)) continue;
+            result[1 + 2 * kept] = index;
+            result[2 + 2 * kept] = projection[start + 2 * i + 1];
+            kept++;
+        }
+        result[0] = 0;
+        return Arrays.copyOf(result, 1 + 2 * kept);
+    }
+
+    private boolean matches(int index, String needle) {
+        return index >= 0 && index < text.length && text[index] != null && text[index].contains(needle);
+    }
+}

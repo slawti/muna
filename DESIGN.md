@@ -19,6 +19,8 @@ These are [Milestone 4 targets](SPEC.md#milestone-4-acceptance-checks). The Rust
 
 Bind edits to stable record IDs. Keep drafts visible after a failed save and prevent duplicate submissions while saving. Refresh rows after the vault confirms the write. Discard drafts and pending UI callbacks on lock.
 
+- **Lists:** keep one quiet header row at the top of each list: a borderless search field that filters the current tab and a single small “+” for the matching editor. No filled primary buttons inside list pages and no separate app title bar. Search matches date titles, times and notes on Home, names and notes on Contacts, and any fixed word the row itself displays. Build the lowercase search text once per search session, then filter on each keystroke. Clearing the field restores the full list. Row order always comes from the Rust projection. Leave the right screen edge free of fast-scroll overlays.
+
 - **Home:** show countdown, name, local date and optional time. Keep notes inside the editor. Use the same tap behavior under Past. Birthday rows open a birthday-only editor.
 - **Editors:** use an expandable bottom sheet with rounded top corners, title, labeled fields, Cancel and Save. Expand for the keyboard, long notes and pickers. Keep actions reachable without dragging. Separate destructive actions and confirm the named item.
 - **Pickers:** use one in-app calendar for dates and birthdays. Include month navigation, direct year selection, a distinct today outline and a filled selection. Match the time picker to the sheet and device clock format. Cancelling a picker restores the draft.

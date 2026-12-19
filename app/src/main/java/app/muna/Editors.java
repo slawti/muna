@@ -37,9 +37,9 @@ final class Editors {
 
     Editors(MainActivity activity) { this.activity = activity; }
 
-    void date(JSONObject item) { new Form(item, true, false); }
-    void contact(JSONObject item) { new Form(item, false, false); }
-    void birthday(JSONObject item) { new Form(item, false, true); }
+    void date(Records.Record item) { new Form(item, true, false); }
+    void contact(Records.Record item) { new Form(item, false, false); }
+    void birthday(Records.Record item) { new Form(item, false, true); }
 
     void close() {
         while (!sheets.isEmpty()) sheets.remove(sheets.size() - 1).dismiss();
@@ -122,22 +122,22 @@ final class Editors {
         LocalTime time;
         boolean saving;
 
-        Form(JSONObject record, boolean event, boolean birthdayOnly) {
+        Form(Records.Record record, boolean event, boolean birthdayOnly) {
             this.event = event;
             this.birthdayOnly = birthdayOnly;
-            JSONObject item = record == null ? new JSONObject() : record;
-            id = item.optLong("id", -1);
-            String title = item.optString(event ? "title" : "name");
-            String key = event ? "date" : "birthday";
-            day = item.isNull(key) ? (event ? LocalDate.now() : null) : LocalDate.parse(item.optString(key));
+            id = record == null ? -1 : record.id;
+            String title = record == null ? "" : record.get(event ? Records.TITLE : Records.NAME);
+            String stored = record == null ? "" : record.get(event ? Records.DATE : Records.BIRTHDAY);
+            day = stored.isEmpty() ? (event ? LocalDate.now() : null) : LocalDate.parse(stored);
             sheet = new Sheet(birthdayOnly ? activity.getString(R.string.birthday_title, title)
                     : activity.getString(event ? (id < 0 ? R.string.add_date : R.string.editor_edit_date)
                     : (id < 0 ? R.string.add_contact : R.string.edit_contact)));
             if (birthdayOnly) {
                 // The stable ID travels separately. Preserve even absent optional fields.
-                item.keys().forEachRemaining(k -> {
-                    if (!k.equals("id") && !k.equals("birthday")) fields.put(k, item.optString(k));
-                });
+                if (record != null) {
+                    if (record.has(Records.NAME)) fields.put("name", record.get(Records.NAME));
+                    if (record.has(Records.NOTES)) fields.put("notes", record.get(Records.NOTES));
+                }
             } else {
                 name = sheet.input(event ? R.string.date_name : R.string.contact_name, title, false);
             }
@@ -148,16 +148,18 @@ final class Editors {
                 sheet.label(R.string.editor_time);
                 clock = sheet.action(0, this::pickTime);
                 clear = sheet.action(R.string.editor_remove_time, () -> setTime(null));
-                setTime(item.isNull("time") ? null : LocalTime.parse(item.optString("time")));
+                String storedTime = record == null ? "" : record.get(Records.TIME);
+                setTime(storedTime.isEmpty() ? null : LocalTime.parse(storedTime));
             } else if (!birthdayOnly) {
                 remove = sheet.action(R.string.remove_birthday, () -> {
-                    if (item.isNull("birthday")) setDay(null);
+                    if (stored.isEmpty()) setDay(null);
                     else confirm(R.string.editor_confirm_birthday,
                             title, R.string.remove_birthday, () -> setDay(null));
                 });
             }
             setDay(day);
-            if (!birthdayOnly) notes = sheet.input(R.string.contact_notes, item.optString("notes"), true);
+            if (!birthdayOnly) notes = sheet.input(R.string.contact_notes,
+                    record == null ? "" : record.get(Records.NOTES), true);
             sheet.actions(R.string.save_contact, this::save);
             if (id >= 0) {
                 int delete = birthdayOnly ? R.string.remove_birthday : event ? R.string.editor_delete_date : R.string.delete_contact;

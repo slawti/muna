@@ -30,7 +30,6 @@
     <string name="home">Upcoming dates</string>
     <string name="date_name">Date name</string>
     <string name="save">Save date</string>
-    <string name="lock">Lock Muna</string>
     <style name="Heading">
         <item name="android:fontFamily">serif</item>
         <item name="android:textSize">36sp</item>

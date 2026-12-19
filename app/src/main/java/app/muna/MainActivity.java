@@ -7,6 +7,8 @@ import android.hardware.biometrics.BiometricPrompt;
 import android.os.*;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.ColorDrawable;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.WindowInsetsController;
@@ -45,15 +47,17 @@ public class MainActivity extends Activity {
         setContentView(screen);
         int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
         getWindow().getInsetsController().setSystemBarsAppearance(palette.mode.equals("light") ? bars : 0, bars);
-        for (int id : new int[]{R.id.unlock, R.id.add}) {
+        for (int id : new int[]{R.id.unlock}) {
             Button button = screen.findViewById(id);
             if (button != null) {
                 button.setBackgroundTintList(ColorStateList.valueOf(palette.accent));
                 button.setTextColor(palette.onAccent);
             }
         }
-        Button lock = screen.findViewById(R.id.lock);
-        if (lock != null) lock.setTextColor(palette.accentText);
+        for (int id : new int[]{R.id.add, R.id.add_contact}) {
+            ImageButton button = screen.findViewById(id);
+            if (button != null) button.setImageTintList(ColorStateList.valueOf(palette.accentText));
+        }
     }
 
     private final BroadcastReceiver changes = new BroadcastReceiver() {
@@ -157,13 +161,24 @@ public class MainActivity extends Activity {
         display(R.layout.home);
         TabShell.bind(this, tabIndex);
         findViewById(R.id.add).setOnClickListener(v -> editors.date(null));
-        findViewById(R.id.lock).setOnClickListener(v -> lock(""));
-        Button addContact = findViewById(R.id.add_contact);
-        Appearance palette = Appearance.read(this);
-        addContact.setBackgroundTintList(ColorStateList.valueOf(palette.accent));
-        addContact.setTextColor(palette.onAccent);
-        addContact.setOnClickListener(v -> editors.contact(null));
+        findViewById(R.id.add_contact).setOnClickListener(v -> editors.contact(null));
+        search(R.id.search_dates, R.id.dates);
+        search(R.id.search_contacts, R.id.contacts);
         renderLists();
+    }
+
+    private void search(int field, int list) {
+        EditText input = findViewById(field);
+        input.setTextColor(Appearance.read(this).ink);
+        input.setHintTextColor(Appearance.read(this).muted);
+        input.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(Editable s) {
+                RecordList adapter = (RecordList) ((ListView) findViewById(list)).getAdapter();
+                if (adapter != null) adapter.setQuery(findViewById(list), s.toString());
+            }
+        });
     }
 
     void changeAppearance(String mode, int accent) {
@@ -240,20 +255,23 @@ public class MainActivity extends Activity {
                 Arrays.fill(password, (byte)0);
             }
             if (document == null) return null;
-            int count = new JSONObject(new String(document, StandardCharsets.UTF_8)).getJSONArray("records").length();
-            return new Object[]{document, count};
+            int day = Math.toIntExact(LocalDate.now().toEpochDay());
+            int at = java.time.LocalTime.now().toSecondOfDay() / 60;
+            Records view = Records.decode(Rules.view(document, day, at));
+            if (view == null) return null;
+            return new Object[]{document, view.rows.length};
         }, result -> {
             if (result == null) { toast(R.string.backup_wrong_password); return; }
             Object[] parts = (Object[]) result;
             byte[] document = (byte[]) parts[0];
-            editors.confirmReplace(snapshot.records.length(), (Integer) parts[1],
+            editors.confirmReplace(snapshot.records.rows.length, (Integer) parts[1],
                     () -> applyRestore(document), () -> Arrays.fill(document, (byte)0));
         }, () -> toast(R.string.backup_failed));
     }
 
     void clearAll() {
         if (snapshot == null) return;
-        editors.confirmClearAll(snapshot.records.length(), () -> {
+        editors.confirmClearAll(snapshot.records.rows.length, () -> {
             if (snapshot == null) return;
             work.submit(session -> {
                 session.restore("{\"version\":2,\"nextId\":1,\"records\":[]}".getBytes(StandardCharsets.UTF_8));
@@ -333,21 +351,21 @@ public class MainActivity extends Activity {
             session.refreshDay();
             return new VaultSession.Snapshot(session);
         }, refreshed -> {
-            if (snapshot.projection == refreshed.projection) return;
+            if (snapshot.records.projection == refreshed.records.projection) return;
             snapshot = refreshed;
             renderDates();
         }, () -> lock("Could not read the saved dates."));
     }
 
     private void renderLists() {
-        Contacts.render(findViewById(R.id.contacts), snapshot.records, snapshot.projection, editors::contact);
+        Contacts.render(findViewById(R.id.contacts), snapshot.records, editors::contact);
         renderDates();
     }
 
     private void renderDates() {
         try {
-            DateList.render(findViewById(R.id.dates), snapshot.records, snapshot.today, snapshot.projection, row -> {
-                if (row.has("name")) editors.birthday(row);
+            DateList.render(findViewById(R.id.dates), snapshot.records, snapshot.today, row -> {
+                if (row.has(Records.NAME)) editors.birthday(row);
                 else editors.date(row);
             });
         } catch (Exception e) { lock("Could not read the saved dates."); }

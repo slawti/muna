@@ -2,7 +2,6 @@ pub mod backup;
 pub mod records;
 
 use jni::objects::{JByteArray, JClass, JValue};
-use jni::sys::jintArray;
 use jni::JNIEnv;
 use zeroize::Zeroizing;
 
@@ -38,19 +37,15 @@ pub extern "system" fn Java_app_muna_Rules_edit(
             minute,
         )?;
         let data = Zeroizing::new(change.data);
-        let rows = env
-            .new_int_array(change.projection.len().try_into().ok()?)
-            .ok()?;
-        env.set_int_array_region(&rows, 0, &change.projection)
-            .ok()?;
         let output = env.byte_array_from_slice(&data).ok()?;
+        let table = env.byte_array_from_slice(&change.table).ok()?;
         let result = env
             .new_object(
                 "app/muna/Rules$Change",
-                "([B[IIJ)V",
+                "([B[BIJ)V",
                 &[
                     JValue::Object(&output),
-                    JValue::Object(&rows),
+                    JValue::Object(&table),
                     JValue::Int(change.index),
                     JValue::Long(change.id),
                 ],
@@ -81,19 +76,17 @@ pub extern "system" fn Java_app_muna_Rules_migrate(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_app_muna_Rules_project(
+pub extern "system" fn Java_app_muna_Rules_view(
     env: JNIEnv,
     _class: JClass,
     input: JByteArray,
     today: i32,
     minute: i32,
-) -> jintArray {
+) -> jni::sys::jbyteArray {
     std::panic::catch_unwind(|| {
         let bytes = read_bytes(&env, input)?;
-        let rows = records::project_at(&bytes, today, minute)?;
-        let result = env.new_int_array(rows.len().try_into().ok()?).ok()?;
-        env.set_int_array_region(&result, 0, &rows).ok()?;
-        Some(result.into_raw())
+        let view = Zeroizing::new(records::view_at(&bytes, today, minute)?);
+        Some(env.byte_array_from_slice(&view).ok()?.into_raw())
     })
     .ok()
     .flatten()

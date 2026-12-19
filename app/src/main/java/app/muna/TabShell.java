@@ -14,11 +14,9 @@ import android.widget.TextView;
 final class TabShell {
     static void bind(MainActivity activity, int initialTab) {
         View shell = activity.findViewById(R.id.shell);
-        View masthead = activity.findViewById(R.id.masthead);
         shell.setOnApplyWindowInsetsListener((view, insets) -> {
             Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
             view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
-            masthead.setVisibility(insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE);
             return insets;
         });
         shell.requestApplyInsets();
