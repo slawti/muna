@@ -26,3 +26,4 @@ Bind edits to stable record IDs. Keep drafts visible after a failed save and pre
 - **Settings:** show a list of categories with a short current-value summary and a chevron. Back returns to the category list. Give each new category its own screen.
 - **Appearance:** group theme choices, named accent swatches, a visual color picker and hex entry. Preview a countdown, selected tab and button together. Show invalid input inline. Offer Apply and Reset to defaults.
 - **Bottom navigation:** keep Home and Settings visible. Give each optional destination a labeled switch. Keep icons and labels centered as tabs change. Hiding a tab changes navigation only.
+- **Data:** keep the testing-only Clear all action on its own screen. State that every record is deleted, then require two destructive confirmations that repeat the warning and the backup reminder. Clear records only; leave theme, tab visibility and exported backups untouched.

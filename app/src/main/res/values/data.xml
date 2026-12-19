@@ -1,0 +1,9 @@
+<resources>
+    <string name="data_title">Data</string>
+    <string name="data_summary">Clear all records</string>
+    <string name="data_note">Clearing deletes every date, contact and note from this device. This is meant for testing. Export a backup first if you may want the records back.</string>
+    <string name="clear_all">Clear all records</string>
+    <string name="clear_confirm_first">All %1$s saved records and their notes will be deleted. Export a backup first if you want to keep them.</string>
+    <string name="clear_confirm_second">Last check: everything will be permanently deleted and cannot be undone. Make sure you have a backup you can restore.</string>
+    <string name="clear_done">All records cleared</string>
+</resources>

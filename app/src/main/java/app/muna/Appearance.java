@@ -35,7 +35,7 @@ final class Appearance {
         this.accent = accent | Color.BLACK;
         Context themed = themedContext(context);
         background = mode.equals("oled") ? Color.BLACK : themed.getColor(R.color.paper);
-        surface = mode.equals("oled") ? Color.BLACK : themed.getColor(R.color.card_surface);
+        surface = mode.equals("oled") ? themed.getColor(R.color.oled_surface) : themed.getColor(R.color.card_surface);
         ink = themed.getColor(R.color.ink);
         muted = themed.getColor(R.color.muted);
         outline = themed.getColor(R.color.divider);

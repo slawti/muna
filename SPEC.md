@@ -70,3 +70,4 @@
 - Restore on a second device or fresh install: unlock first, pick the backup, enter its password, read the replacement counts, cancel once and verify nothing changed, then confirm and verify every record, note and time matches. Restart and unlock to confirm persistence.
 - Lock during export or restore and verify all sheets close and no partial state appears after unlock. Finish the file picker within one minute or expect a relock; retry after unlocking.
 - Verify the backup file contains no readable names or notes, and that no plaintext temporary file appears in app storage.
+- Open Settings, then Data. Confirm Clear all records opens two warnings in turn, each naming what is deleted and reminding you to back up. Cancelling either leaves every record. Completing both clears the lists, keeps the theme and visible tabs, and stays empty after restart. Restore a backup afterwards.

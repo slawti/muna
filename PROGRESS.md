@@ -2,6 +2,12 @@
 
 **Milestone 7 in verification.** Portability and accessibility checks remain in [PLAN.md](PLAN.md).
 
+## Theme contrast and clear all (2026-12-19)
+
+Pixel 8a: user confirmed the darker dark mode, the lifted OLED blocks and both Clear all confirmations work. Clearing keeps theme and tabs and stays empty after restart.
+
+Dark mode background deepened to `#121415` with `#1E2122` cards. OLED keeps pure black behind `#0F1112` blocks so cards and settings rows stand apart from the background. New Settings → Data screen with Clear all records: two destructive confirmations, each stating that every date, contact and note is deleted and reminding the user to export a backup first. Clearing restores an empty version 2 document through the same staged write as restore, so theme, tab visibility and exported files are untouched. Encrypted JVM checks now assert the clear survives a reopen. Debug APK built; Pixel checks pending.
+
 ## First unlock prompt (2026-12-19)
 
 Pixel 8a: user confirmed the welcome prompt works after a fresh install. Restore and restart results remain unreported for this install.

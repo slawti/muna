@@ -162,7 +162,12 @@ final class Migration {
         assert afterRestore.records().length() == 1;
         assert afterRestore.records().getJSONObject(0).getString("title").equals("Restored");
         assert afterRestore.records().getJSONObject(0).getLong("id") == 7;
+        afterRestore.restore("{\"version\":2,\"nextId\":1,\"records\":[]}".getBytes());
+        assert afterRestore.records().length() == 0;
         afterRestore.close();
+        VaultSession cleared = reopen();
+        assert cleared.records().length() == 0;
+        cleared.close();
         VaultSession sealed = reopen();
         byte[] doc = sealed.documentCopy();
         byte[] pw = "correct horse".getBytes();

@@ -70,12 +70,20 @@ final class SettingsPage extends ScrollView {
                 body.addView(note);
                 action(body, R.string.backup_export, activity::startExport);
                 action(body, R.string.backup_restore, activity::startRestore);
+            } else if (title == R.string.data_title) {
+                TextView note = new TextView(getContext());
+                note.setTextAppearance(R.style.DateDetail);
+                note.setTextColor(palette.muted);
+                note.setText(R.string.data_note);
+                body.addView(note);
+                action(body, R.string.clear_all, getContext().getColor(R.color.destructive_text), activity::clearAll);
             } else {
                 int count = 2;
                 for (int i = 1; i <= 2; i++) if (tabs.getChildAt(i).getVisibility() == VISIBLE) count++;
                 category(body, R.string.appearance_title, AppearanceSettings.summary(getContext(), palette));
                 category(body, R.string.bottom_navigation, activity.getString(R.string.visible_tabs, count));
                 category(body, R.string.backup_title, activity.getString(R.string.backup_summary));
+                category(body, R.string.data_title, activity.getString(R.string.data_summary));
             }
         }
         if (detail) {
@@ -108,9 +116,13 @@ final class SettingsPage extends ScrollView {
     }
 
     private void action(LinearLayout body, int text, Runnable click) {
+        action(body, text, palette.ink, click);
+    }
+
+    private void action(LinearLayout body, int text, int color, Runnable click) {
         Button row = new Button(getContext(), null, 0, R.style.SettingsRow);
         row.setText(text);
-        row.setTextColor(palette.ink);
+        row.setTextColor(color);
         GradientDrawable card = new GradientDrawable();
         card.setCornerRadius(getResources().getDimension(R.dimen.settings_radius));
         card.setColor(palette.surface);

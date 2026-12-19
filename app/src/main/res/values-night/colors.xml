@@ -1,11 +1,12 @@
 <resources>
-    <color name="paper">#1B1D1E</color>
+    <color name="paper">#121415</color>
     <color name="ink">#FFFFFF</color>
-    <color name="card_surface">#272A2B</color>
+    <color name="card_surface">#1E2122</color>
     <color name="forest">#B7D2C0</color>
     <color name="on_forest">#17271D</color>
     <color name="muted">#BBC6BD</color>
     <color name="divider">#858985</color>
+    <color name="destructive_text">#FF7A7A</color>
     <color name="tab_fill">#354C3F</color>
     <style name="MunaPlatform" parent="android:style/Theme.Material.NoActionBar" />
     <bool name="light_bars">false</bool>

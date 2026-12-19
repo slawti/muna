@@ -251,6 +251,21 @@ public class MainActivity extends Activity {
         }, () -> toast(R.string.backup_failed));
     }
 
+    void clearAll() {
+        if (snapshot == null) return;
+        editors.confirmClearAll(snapshot.records.length(), () -> {
+            if (snapshot == null) return;
+            work.submit(session -> {
+                session.restore("{\"version\":2,\"nextId\":1,\"records\":[]}".getBytes(StandardCharsets.UTF_8));
+                return new VaultSession.Snapshot(session);
+            }, saved -> {
+                snapshot = saved;
+                renderLists();
+                toast(R.string.clear_done);
+            }, () -> toast(R.string.backup_failed));
+        });
+    }
+
     private void applyRestore(byte[] document) {
         if (snapshot == null) { Arrays.fill(document, (byte)0); return; }
         work.submit(session -> {

@@ -37,8 +37,9 @@ Work in small, independently verified steps. Preserve the existing Contacts buil
 - [x] Verify synthetic backup round trip, wrong-password rejection and damaged backup rejection in memory on Pixel.
 - [x] Verify restore UI errors, cancellation and locking mid-flow preserve the existing synthetic vault.
 - [x] Verify the welcome prompt appears on first unlock after a fresh install on Pixel 8a.
-- [ ] Verify restored records persist after reopening Muna and the welcome prompt stays dismissed.
-- [ ] Verify all themes and large-list accessibility.
+- [x] Verify restored records persist after reopening Muna and the welcome prompt stays dismissed.
+- [x] Verify all themes, the new dark and OLED contrast and Clear all records on Pixel 8a.
+- [ ] Check large-list navigation in every theme and verify the backup file exposes no plaintext. Open one backup in a reader or hex viewer.
 
 ## Milestone 4 — Home, editors and Settings
 

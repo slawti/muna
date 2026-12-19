@@ -56,6 +56,20 @@ final class Editors {
         sheet.show(false);
     }
 
+    void confirmClearAll(int count, Runnable yes) {
+        clearConfirm(activity.getString(R.string.clear_confirm_first, count), () ->
+                clearConfirm(activity.getString(R.string.clear_confirm_second), yes));
+    }
+
+    private void clearConfirm(String text, Runnable yes) {
+        Sheet confirm = new Sheet(text);
+        confirm.expand.setVisibility(View.GONE);
+        confirm.window.setGravity(Gravity.CENTER);
+        confirm.destructive(R.string.clear_all, () -> { confirm.dismiss(); yes.run(); });
+        confirm.action(android.R.string.cancel, confirm::dismiss);
+        confirm.show(false);
+    }
+
     void exportPassword() {
         passwordSheet(R.string.backup_export_title, true, activity::exportBackup);
     }
