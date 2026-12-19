@@ -9,6 +9,8 @@ Use Rust by default for new business rules and native Android for the interface 
 - Dates and contacts share an encrypted version 2 document with `records` and a monotonic `nextId`. [Rust](core/src/records.rs) validates and converts legacy arrays. Contact edits and deletes use stable IDs. Array positions are local to each render. Rust emits one binary view per open and edit: the ordered projection followed by each record's ID and six nullable UTF-8 texts, decoded by [Records](app/src/main/java/app/muna/Records.java) without building a JSON tree. Android formats dates and rebuilds views after writes.
 - [VaultWork](app/src/main/java/app/muna/VaultWork.java) serializes vault operations across activity recreation. Lock drops the UI snapshot, revokes outstanding work and suppresses old callbacks. A save past its final cancellation check may finish before key cleanup and the next unlock.
 
+- [Search](app/src/main/java/app/muna/Search.java) builds a lowercase index and filters the Rust projection on the serial vault worker. Each list tracks its latest query. Clearing restores the full projection immediately and invalidates pending results. The UI and worker synchronize access to lazily decoded record text.
+
 ## Target responsibilities
 
 | Module | Owns |

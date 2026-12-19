@@ -1,6 +1,21 @@
 # Muna progress
 
-**Milestone 7 in verification.** Portability and accessibility checks remain in [PLAN.md](PLAN.md).
+**Milestone 7 complete for the agreed scope.** Next session: [extend Muna Benchmark on Pixel 8a](PLAN.md#next-session-phase-2--pixel-8a-performance). The new automated measurements are pending.
+
+## Search responsiveness and unlock stages (2026-12-19)
+
+Pixel 8a: user confirmed the Rust view build passed its checklist. Unlock felt faster but still had a delay. First search stalled text entry. After indexing and filtering moved to the serial vault worker, the user approved the updated build, including search, header alignment, wider cards and OLED contrast. Device latency remains unmeasured for this build.
+
+Local checks: rapid input and clear tests passed at 100 and 10,000 records. Encrypted JVM checks, fixture and list tests, 28 Rust tests, debug and benchmark builds and debug unit test compilation passed. Two Rust timing tests skipped.
+
+Synthetic Windows host medians in ms (Temurin 17, SunJCE, warm file cache, ephemeral key, 30 warmups and 101 samples per size):
+
+| Records | Read | AES-GCM decrypt | Rust view | Java decode | Total | First index | Home filter | Contacts filter |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | 0.60 | 3.91 | 1.45 | 0.12 | 6.09 | 0.62 | 0.07 | 0.04 |
+| 10,000 | 2.52 | 65.51 | 21.19 | 1.34 | 90.69 | 6.93 | 0.47 | 0.28 |
+
+Total covers file read through decode. Search measured separately before moving work off the UI thread. Android authentication, Keystore, startup and rendering excluded.
 
 ## Rust view blob (2026-12-19, host only)
 
@@ -22,7 +37,7 @@ Dark mode background deepened to `#121415` with `#1E2122` cards. OLED keeps pure
 
 ## First unlock prompt (2026-12-19)
 
-Pixel 8a: user confirmed the welcome prompt works after a fresh install. Restore and restart results remain unreported for this install.
+Pixel 8a: user confirmed the welcome prompt appeared after a fresh install, stayed dismissed and restored records persisted after restart.
 
 Debug and benchmark APKs built. 27 Rust tests passed; two timing tests skipped. Encrypted JVM tests confirmed a new vault triggers the welcome flag and reopening an empty vault skips it. TalkBack and 200% font checks removed from this milestone at user request.
 
@@ -140,7 +155,10 @@ Reproduce from the project root after the [GNU setup](AGENTS.md). The desktop te
 cargo build --release --manifest-path core/Cargo.toml --locked
 $json = (Get-ChildItem "$home/.gradle/caches/modules-2/files-2.1/org.json/json/20180813/*/json-20180813.jar").FullName
 $cp = "$json;$env:ANDROID_HOME/platforms/android-36/android.jar"
-javac -cp $cp -d core/target/migration app/src/main/java/app/muna/Backup.java app/src/main/java/app/muna/Rules.java app/src/main/java/app/muna/Vault.java app/src/main/java/app/muna/VaultSession.java app/src/main/java/app/muna/VaultWork.java core/tests/Migration.java
+$src = 'app/src/main/java/app/muna'
+javac -cp $cp -d core/target/migration "$src/Backup.java" "$src/Records.java" "$src/Rules.java" "$src/Vault.java" "$src/VaultSession.java" "$src/VaultWork.java" "$src/Search.java" app/src/benchmark/java/app/muna/Fixtures.java core/tests/Migration.java core/tests/FixturesTest.java core/tests/SearchTest.java
+java -ea '-Djava.library.path=core/target/release' -cp "core/target/migration;$cp" app.muna.FixturesTest
+java -ea '-Djava.library.path=core/target/release' -cp "core/target/migration;$cp" app.muna.SearchTest
 java -ea '-Djava.library.path=core/target/release' -cp "core/target/migration;$cp" app.muna.Migration
 ```
 
@@ -169,7 +187,7 @@ Per-row uses pre-extracted ISO strings. Batch includes UTF-8 copying, validation
 
 ```powershell
 cargo +stable-x86_64-pc-windows-gnu build --locked --release --manifest-path core/Cargo.toml --features host-bench
-javac -d core/target/bench app/src/main/java/app/muna/Rules.java core/tests/Benchmark.java
+javac -d core/target/bench app/src/main/java/app/muna/Rules.java app/src/main/java/app/muna/Records.java core/tests/Benchmark.java
 java '-Djava.library.path=core/target/release' -cp core/target/bench app.muna.Benchmark
 ```
 

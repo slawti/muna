@@ -1,6 +1,12 @@
 # Muna milestones
 
-**Milestone 7 in verification.** Pixel 8a results are in [PROGRESS.md](PROGRESS.md). Portability and accessibility checks remain.
+**Milestone 7 complete for the agreed scope.** [Pixel 8a results](PROGRESS.md) include fresh-install restore and the latest search and layout checks. Next: automated profiling with Muna Benchmark.
+
+## Next session: Phase 2 — Pixel 8a performance
+
+- [ ] Extend [Muna Benchmark](app/src/benchmark/java/app/muna/BenchmarkActivity.java) using the [measurement plan](PERFORMANCE.md#phase-2-pixel-profiling). Start with post-authentication unlock and first search, then profile saves, navigation, rendering, backups and resource use.
+- [ ] Run the isolated benchmark at 100, 1,000 and 10,000 synthetic records on the Pixel. Record the current build baseline and any manual gaps in PROGRESS.md.
+- [ ] Rank repeatable delays by user impact. Optimize one measured bottleneck at a time and repeat the same checks. Keep encryption and storage unchanged pending separate approval.
 
 1. Establish the native Android shell, separate theme resources, draft bookmark mark, project documents, and Rust rule crate.
 2. Deliver one secure round trip: unlock, add date, close, reopen, unlock, see the countdown. Verify failed authentication, background timeout, phone lock, and recent-app privacy.
@@ -41,7 +47,8 @@ Work in small, independently verified steps. Preserve the existing Contacts buil
 - [x] Verify all themes, the new dark and OLED contrast and Clear all records on Pixel 8a.
 - [x] Check large-list scrolling on Pixel 8a. Fast scroll was removed: an accidental touch on the right edge teleported the list.
 - [x] Confirm a sealed backup exposes no readable titles, names, notes or schema keys (host check).
-- [ ] Verify search filtering, the quiet list header (no masthead) and the removed Lock button on Pixel 8a.
+- [x] Verify search filtering and Rust record views on Pixel 8a.
+- [x] Retest first search, rapid clearing, header alignment, wider cards and OLED contrast on Pixel 8a.
 
 ## Milestone 4 — Home, editors and Settings
 
@@ -70,9 +77,9 @@ Keep the current banner pending approval of the proposed black background, white
 
 ## Roadmap for later
 
-Phase 1 continues Milestone 7. Phases 2–9 are proposals for later review. The priority is to get the existing app ready for release. Deferred and optional features can wait until after the first stable release.
+Phase 2 starts with the benchmark plan above. Phases 3–9 remain proposals for later review. Deferred and optional features can wait until after the first stable release.
 
-1. **Finish verification (current).** Follow the [Milestone 7 verification queue](#milestone-7-verification-queue), starting with restore safety using synthetic data. Check offline operation, fix issues and repeat affected checks.
+1. **Verification (complete).** See the [Milestone 7 verification queue](#milestone-7-verification-queue).
 2. **Optimize performance.** Profile 10,000-record saves, peak memory, startup and unlock time. Optimize Rust–Android transfers where measurements justify it. Repeat the [Pixel 8a benchmarks](PERFORMANCE.md#automated-pixel-benchmark). Require evidence and separate approval before replacing encrypted file storage.
 3. **Harden vault security.** Distinguish first use from missing vault files. Test interrupted writes, low storage, migration and recovery without losing existing records. Review authentication, automatic locking, encryption and dependencies against [SECURITY.md](SECURITY.md).
 4. **Clean up the codebase.** Review Rust and Android responsibilities, simplify oversized components, remove redundant code, expand automated tests and update technical documentation.

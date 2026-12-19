@@ -4,6 +4,18 @@
 
 The [Pixel 8a benchmark](PROGRESS.md#milestone-7--isolated-benchmark-2026-12-19) recorded two late frames in 7,130 samples with Smooth Display on and one in 3,576 with it off. Save p95 at 10,000 records reached 112.85 ms and 136.04 ms respectively. The results screen produced zero frames over ten idle seconds in both modes. [Battery Saver](PROGRESS.md#battery-saver-2026-12-19) held scrolling near 60 Hz with two late frames in 3,576 samples and a 10,000-record save p95 of 176.02 ms. [Home and Contacts](PROGRESS.md#idle-lists-and-backup-checks-2026-12-19) each produced zero frames over ten idle seconds. Energy use remains unmeasured.
 
+## Phase 2 Pixel profiling
+
+The Pixel results above predate the Rust view and background search changes. Establish a new baseline before tuning. Extend the [existing harness](#automated-pixel-benchmark) in `app.muna.benchmark` only. Use synthetic data and aggregate timings. Never log records, queries, passwords or keys. Leave the regular app and its backups untouched.
+
+1. **Launch and unlock.** Prepare each dataset outside timing and reopen it through the normal authenticated path. Measure cold launch to the lock screen separately. From authentication success to the first populated Home frame, split queue wait, key unwrap, file read, decrypt, Rust validation and ordering, JNI transfer, Java decode, layout and frame commit where observable. The user performs system authentication. Report repeated in-session reads separately from real unlocks.
+2. **Search.** On both lists measure first character to visible text separately from first matching frame. Split worker wait, index build, filtering and list redraw. Repeat with a warm index, rapid input, clearing, zero matches and edits during search. Check result IDs and order, including birthdays and Past. Flag any stale results.
+3. **Writes.** Add, edit and delete dates and contacts, including long notes. Split queue wait, Rust edit, view decode, encryption, staging, sync, verification, replacement and visible update. Verify persistence after reopen.
+4. **Interaction and resource use.** Time tab switches, editor and picker opening, theme changes, scrolling, minute refresh and idle periods. Track frame deadlines, missed samples, peak RSS, allocations, GC, CPU and bytes written where available. Compare display modes and Battery Saver separately.
+5. **Backup and recovery.** Time synthetic export, open and replacement separately. Check round trips, wrong passwords, corruption and cancellation. Keep system pickers, authentication, screen lock and interruptions user-assisted where required. Preserve the existing security checks.
+
+Use the repeatable measurement rules below. Start with 5 warmups and 30 timed samples per repeatable operation per size. Report cold runs and expensive operations separately with actual sample counts. Record unavailable stages and any timing overhead. Validate outputs before accepting timings. Rank repeatable bottlenecks by visible delay and frequency at realistic sizes, with 10,000 records as a stress case. Compare one change at a time against the same setup.
+
 ## Baseline first
 
 The [Rust baseline](PROGRESS.md#rust-host-baseline) covers countdown and recurrence. Vault work runs on a serial worker. Profile queue delays, Rust edits, encryption, staged file verification and list refresh separately to explain save latency.
