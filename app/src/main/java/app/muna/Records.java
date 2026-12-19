@@ -88,7 +88,8 @@ final class Records {
             this.text = text;
         }
 
-        String get(int field) {
+        // Search and visible cards can decode the same field concurrently.
+        synchronized String get(int field) {
             if (text[field] == null) return "";
             if (cached == null) cached = new String[6];
             String value = cached[field];

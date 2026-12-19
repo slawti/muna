@@ -24,7 +24,7 @@ abstract class RecordList extends BaseAdapter {
     private String query = "";
     private Records records;
     private boolean contacts;
-    private Search search;
+    private Search.Requests search;
 
     RecordList(ListView list) {
         Motion.preferHighRate(list);
@@ -38,31 +38,33 @@ abstract class RecordList extends BaseAdapter {
     }
 
     void submit(ListView list, Records records, boolean contacts, Consumer<Records.Record> edit) {
+        if (this.records != null && this.records.rows != records.rows && query.isEmpty()) search = null;
         this.records = records;
         this.contacts = contacts;
-        search = null;
-        rows = new ListRows(filter(records, query), contacts);
+        rows = new ListRows(searching() ? new int[]{0} : records.projection, contacts);
         if (list.getAdapter() == null) list.setAdapter(this);
         else notifyDataSetChanged();
+        if (searching()) filter(list);
         list.setOnItemClickListener((parent, view, position, id) -> {
             if (view instanceof Card && position >= 0 && position < getCount() && isEnabled(position)
                     && id == getItemId(position) && ((Card) view).id == id) edit.accept(getItem(position));
         });
     }
 
-    void setQuery(ListView list, String query) {
+    void setQuery(ListView list, VaultWork work, String query) {
+        query = query.trim();
         if (query.equals(this.query)) return;
         this.query = query;
-        rows = new ListRows(filter(records, query), contacts);
-        notifyDataSetChanged();
-        if (query.trim().isEmpty()) list.setSelection(0);
+        if (search == null) search = new Search.Requests(work, context.getString(R.string.birthday_title, ""));
+        filter(list);
     }
 
-    private int[] filter(Records records, String query) {
-        if (query.trim().isEmpty()) return records.projection;
-        // shortcut: the first keystroke builds the lowercase index on the UI thread.
-        if (search == null) search = new Search(records, context.getString(R.string.birthday_title));
-        return search.filter(records.projection, contacts, query);
+    private void filter(ListView list) {
+        search.run(records, contacts, query, result -> {
+            rows = new ListRows(result, contacts);
+            notifyDataSetChanged();
+            list.setSelection(0);
+        }, () -> android.widget.Toast.makeText(context, R.string.search_failed, android.widget.Toast.LENGTH_SHORT).show());
     }
 
     boolean searching() { return !query.trim().isEmpty(); }
@@ -96,7 +98,7 @@ abstract class RecordList extends BaseAdapter {
             label.setAccessibilityHeading(type != 2);
             if (type == 0) label.setText(rows.contacts ? R.string.tab_contacts : R.string.home);
             else if (type == 1) label.setText(R.string.date_past);
-            else label.setText(searching() ? R.string.search_none : rows.contacts ? R.string.contacts_empty : rows.past < 0
+            else label.setText(searching() && rows.past < 0 ? R.string.search_none : rows.contacts ? R.string.contacts_empty : rows.past < 0
                     ? R.string.date_empty : R.string.date_no_upcoming);
             return label;
         }

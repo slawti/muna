@@ -2,11 +2,44 @@ package app.muna;
 
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 // Filters the Rust projection; indices still refer to the unfiltered record array.
 // Built once per search session so each keystroke scans precomputed lowercase text.
 final class Search {
     private final String[] text;
+
+    // Each list owns its request sequence. Only the serial vault worker touches the index.
+    static final class Requests {
+        private final VaultWork work;
+        private final String label;
+        private volatile int latest;
+        private Records.Record[] source;
+        private Search index;
+
+        Requests(VaultWork work, String label) {
+            this.work = work;
+            this.label = label;
+        }
+
+        void run(Records records, boolean contacts, String query, Consumer<int[]> show, Runnable failed) {
+            int ticket = ++latest;
+            if (query.trim().isEmpty()) {
+                show.accept(records.projection);
+                return;
+            }
+            work.submit(session -> {
+                if (ticket != latest) return null;
+                if (source != records.rows) {
+                    index = new Search(records, label);
+                    source = records.rows;
+                }
+                return ticket == latest ? index.filter(records.projection, contacts, query) : null;
+            }, result -> {
+                if (ticket == latest && result != null) show.accept(result);
+            }, () -> { if (ticket == latest) failed.run(); });
+        }
+    }
 
     // The label makes words the list actually shows, such as "birthday", searchable.
     Search(Records records, String label) {

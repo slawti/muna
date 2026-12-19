@@ -1,17 +1,17 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:orientation="vertical" android:paddingHorizontal="20dp"
+    android:orientation="vertical" android:paddingHorizontal="@dimen/settings_margin"
     android:layout_width="match_parent" android:layout_height="match_parent">
     <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
         android:paddingTop="4dp" android:layout_width="match_parent" android:layout_height="wrap_content">
         <EditText android:id="@+id/search_contacts" android:hint="@string/search_hint" android:inputType="text"
             android:maxLines="1" android:imeOptions="actionSearch" android:background="@null"
-            android:textAppearance="@style/DateDetail" android:paddingVertical="12dp"
+            android:textAppearance="@style/DateDetail" android:paddingVertical="12dp" android:paddingStart="@dimen/date_row_space"
             android:minHeight="48dp" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content" />
         <ImageButton android:id="@+id/add_contact" style="?android:attr/borderlessButtonStyle"
             android:src="@drawable/add" android:contentDescription="@string/add_contact"
-            android:minWidth="48dp" android:minHeight="48dp" android:scaleType="center"
-            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            android:paddingStart="8dp" android:paddingEnd="0dp" android:scaleType="center"
+            android:layout_width="48dp" android:layout_height="48dp" />
     </LinearLayout>
     <ListView android:id="@+id/contacts" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:divider="@null" android:paddingVertical="16dp" android:clipToPadding="false" />
 </LinearLayout>

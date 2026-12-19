@@ -17,6 +17,8 @@ These are [Milestone 4 targets](SPEC.md#milestone-4-acceptance-checks). The Rust
 
 ## Shared controls
 
+Use 16dp side margins on list and Settings pages. Align Search and + with card content. OLED uses #141617 surfaces over black. Build and filter search indexes on the vault worker; clearing input restores all rows immediately.
+
 Bind edits to stable record IDs. Keep drafts visible after a failed save and prevent duplicate submissions while saving. Refresh rows after the vault confirms the write. Discard drafts and pending UI callbacks on lock.
 
 - **Lists:** keep one quiet header row at the top of each list: a borderless search field that filters the current tab and a single small “+” for the matching editor. No filled primary buttons inside list pages and no separate app title bar. Search matches date titles, times and notes on Home, names and notes on Contacts, and any fixed word the row itself displays. Build the lowercase search text once per search session, then filter on each keystroke. Clearing the field restores the full list. Row order always comes from the Rust projection. Leave the right screen edge free of fast-scroll overlays.

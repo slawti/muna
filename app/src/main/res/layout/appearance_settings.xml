@@ -1,4 +1,5 @@
-    <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical" android:padding="20dp" android:focusableInTouchMode="true"
+    <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical" android:focusableInTouchMode="true"
+        android:paddingHorizontal="@dimen/settings_margin" android:paddingVertical="20dp"
         android:layout_width="match_parent" android:layout_height="wrap_content">
         <TextView android:id="@+id/appearance_title" android:text="@string/appearance_title" android:textAppearance="@style/Heading"
             android:accessibilityHeading="true" android:layout_width="match_parent" android:layout_height="wrap_content" />

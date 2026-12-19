@@ -2,6 +2,8 @@
 
 ## Milestone 7 motion checks
 
+- With 10,000 records, unlock and immediately type “birthday” in Home and Contacts. Check that letters appear promptly. Clear mid-search and verify late results never replace the full list. Check Search and + alignment, 16dp page margins and subtly lighter OLED cards and buttons on black.
+
 - On Pixel 8a, check scrolling, tab transitions, editor sheets and calendar selection with Smooth Display on and off. Verify Battery Saver can limit refresh and idle screens stop producing continuous frames. Record frame timing per [PERFORMANCE.md](PERFORMANCE.md#adaptive-refresh-checks).
 
 ## Core behavior

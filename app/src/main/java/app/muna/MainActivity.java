@@ -54,10 +54,6 @@ public class MainActivity extends Activity {
                 button.setTextColor(palette.onAccent);
             }
         }
-        for (int id : new int[]{R.id.add, R.id.add_contact}) {
-            ImageButton button = screen.findViewById(id);
-            if (button != null) button.setImageTintList(ColorStateList.valueOf(palette.accentText));
-        }
     }
 
     private final BroadcastReceiver changes = new BroadcastReceiver() {
@@ -160,6 +156,8 @@ public class MainActivity extends Activity {
     private void showHome() {
         display(R.layout.home);
         TabShell.bind(this, tabIndex);
+        ColorStateList tint = ColorStateList.valueOf(Appearance.read(this).accentText);
+        for (int id : new int[]{R.id.add, R.id.add_contact}) ((ImageButton)findViewById(id)).setImageTintList(tint);
         findViewById(R.id.add).setOnClickListener(v -> editors.date(null));
         findViewById(R.id.add_contact).setOnClickListener(v -> editors.contact(null));
         search(R.id.search_dates, R.id.dates);
@@ -169,14 +167,18 @@ public class MainActivity extends Activity {
 
     private void search(int field, int list) {
         EditText input = findViewById(field);
+        ListView target = findViewById(list);
+        input.setSaveEnabled(false);
+        input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        input.setImeOptions(input.getImeOptions() | android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         input.setTextColor(Appearance.read(this).ink);
         input.setHintTextColor(Appearance.read(this).muted);
         input.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void afterTextChanged(Editable s) {
-                RecordList adapter = (RecordList) ((ListView) findViewById(list)).getAdapter();
-                if (adapter != null) adapter.setQuery(findViewById(list), s.toString());
+                RecordList adapter = (RecordList) target.getAdapter();
+                if (work != null && adapter != null) adapter.setQuery(target, work, s.toString());
             }
         });
     }

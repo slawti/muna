@@ -6,7 +6,7 @@
     <string name="settings_row">%1$s  ›\n%2$s</string>
     <dimen name="settings_gap">12dp</dimen>
     <dimen name="settings_radius">16dp</dimen>
-    <dimen name="settings_margin">20dp</dimen>
+    <dimen name="settings_margin">16dp</dimen>
     <style name="SettingsRow" parent="android:style/Widget.Material.Button.Borderless">
         <item name="android:textSize">18sp</item>
         <item name="android:textAllCaps">false</item>
@@ -24,6 +24,7 @@
     <string name="add_date">Add a date</string>
     <string name="search_hint">Search</string>
     <string name="search_none">Nothing found</string>
+    <string name="search_failed">Search failed. Clear the search and try again.</string>
     <style name="TabButton" parent="android:style/Widget.Material.Button.Borderless">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>
