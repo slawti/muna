@@ -50,7 +50,7 @@ public final class BenchmarkActivity extends MainActivity {
     private void load(int size) {
         run.submit(session -> {
             session.restore(Fixtures.document(size));
-            if (session.records().length() != size) throw new IllegalStateException();
+            if (session.records().rows.length != size) throw new IllegalStateException();
             return new VaultSession.Snapshot(session);
         }, loaded -> {
             tabIndex = 0;
@@ -158,7 +158,7 @@ public final class BenchmarkActivity extends MainActivity {
             if (file == null || !Arrays.equals(source, Backup.open(file, password))) return false;
             if (Backup.open(file, new byte[16]) != null) return false;
             file[file.length - 1] ^= 1;
-            return Backup.open(file, password) == null && session.records().length() == 10000;
+            return Backup.open(file, password) == null && session.records().rows.length == 10000;
         }, passed -> {
             report.append("Synthetic backup round trip, wrong password, damage: ").append(passed ? "PASS" : "FAIL");
             android.util.Log.i("MunaBenchmark", report.toString());
