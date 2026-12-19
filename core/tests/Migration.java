@@ -30,6 +30,7 @@ final class Migration {
         Cipher cipher = Cipher.getInstance(AES);
         cipher.init(Cipher.DECRYPT_MODE, master, new GCMParameterSpec(128, wrapped, 0, 12));
         session.open(cipher);
+        assert !new VaultSession.Snapshot(session).newVault;
         return session;
     }
 
@@ -91,13 +92,18 @@ final class Migration {
         master = KeyGenerator.getInstance("AES").generateKey();
         Cipher wrap = Cipher.getInstance(AES);
         wrap.init(Cipher.ENCRYPT_MODE, master);
-        Vault seed = new Vault(dir.toFile());
-        seed.open(wrap);
+        VaultSession fresh = new VaultSession(dir.toFile());
+        fresh.open(wrap);
+        assert new VaultSession.Snapshot(fresh).newVault;
+        VaultSession empty = reopen();
+        assert empty.records().length() == 0;
+        empty.close();
+        Vault seed = (Vault) field(VaultSession.class, "vault").get(fresh);
         seed.save("{\"version\":99,\"records\":[]}".getBytes());
         mustFail(Migration::reopen);
         String contact = "{\"name\":\"Twin\",\"birthday\":\"2000-02-29\",\"notes\":\"test\"}";
         seed.save(("[" + contact + "," + contact + "]").getBytes());
-        seed.close();
+        fresh.close();
         Files.createDirectory(stage); // Simulate staging failure before replacement.
         mustFail(Migration::reopen);
         Files.delete(stage);

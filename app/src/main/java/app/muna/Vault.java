@@ -58,6 +58,8 @@ final class Vault {
         return cipher;
     }
 
+    boolean createdOnOpen() { return key != null && wrapped == null; }
+
     byte[] open(Cipher authenticated) throws Exception {
         if (wrapped == null) {
             key = new byte[32];

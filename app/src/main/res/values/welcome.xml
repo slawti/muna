@@ -1,0 +1,4 @@
+<resources>
+    <string name="welcome_question">Restore from a backup?</string>
+    <string name="welcome_start_fresh">Start fresh</string>
+</resources>

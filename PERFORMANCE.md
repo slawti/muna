@@ -2,11 +2,11 @@
 
 ## Current status
 
-Adaptive high-refresh requests are implemented and user-confirmed smooth on Pixel 8a. Actual app frame timing, missed frames, idle activity, large-vault performance and memory remain unmeasured.
+The [Pixel 8a benchmark](PROGRESS.md#milestone-7--isolated-benchmark-2026-12-19) recorded two late frames in 7,130 samples with Smooth Display on and one in 3,576 with it off. Save p95 at 10,000 records reached 112.85 ms and 136.04 ms respectively. The results screen produced zero frames over ten idle seconds in both modes. [Battery Saver](PROGRESS.md#battery-saver-2026-12-19) held scrolling near 60 Hz with two late frames in 3,576 samples and a 10,000-record save p95 of 176.02 ms. [Home and Contacts](PROGRESS.md#idle-lists-and-backup-checks-2026-12-19) each produced zero frames over ten idle seconds. Energy use remains unmeasured.
 
 ## Baseline first
 
-The [Rust baseline](PROGRESS.md#rust-host-baseline) covers countdown and recurrence. Android measurements remain pending. Vault work now runs on a serial worker. Remaining costs include whole-document encryption, staged file verification, queue delays and rebuilding every view on the UI thread.
+The [Rust baseline](PROGRESS.md#rust-host-baseline) covers countdown and recurrence. Vault work runs on a serial worker. Profile queue delays, Rust edits, encryption, staged file verification and list refresh separately to explain save latency.
 
 ## Initial targets
 
@@ -31,6 +31,14 @@ Run the [calendar benchmark](PROGRESS.md#rust-host-baseline) separately from the
 4. Record commit, build type, hardware, OS, dataset, operation, warm-up, run count and test command or steps in [PROGRESS.md](PROGRESS.md). Separate cold and warm runs. Report median and p95 with sufficient samples, plus peak memory, bytes written and missed frames where available. Mark unavailable data explicitly.
 5. Compare before and after on the same setup. Investigate repeatable regressions. Keep correctness tests deterministic and separate from noisy timing checks. Host timings cannot establish device frame rates or Android Keystore latency.
 
+## Automated Pixel benchmark
+
+Build `./gradlew :app:assembleBenchmark`. Install `app/build/outputs/apk/benchmark/app-benchmark.apk` alongside Muna. Android isolates `app.muna.benchmark` storage and Keystore. Use Android 12+. Force-stop the benchmark before each run to reset process peak RSS. Open Muna Benchmark, authenticate and leave it foregrounded until the report appears. Backgrounding interrupts the run. The `MunaBenchmark` log tag contains aggregate results only.
+
+At 100, 1,000 and 10,000 synthetic records, discard five warmups and time 30 title edits from submission through encrypted save and the UI frame commit callback. Physical presentation may follow later. Each list scrolls for ten seconds. FrameMetrics reports total frame duration and deadline overruns; missing callbacks are counted separately. Peak RSS includes setup and earlier sizes. Use the manual trace below for presentation intervals, cold launch and tab timing.
+
+The updated benchmark keeps the frame listener active after each 10,000-record scroll. It allows two seconds to settle, then counts frames and missing samples for ten seconds. It also checks a synthetic backup in memory after timing ends. The backup checks do not exercise Android file selection or replacement confirmation.
+
 ## Pixel 8a timing checklist (user-run)
 
 1. Use a separate Android test profile with a screen lock and synthetic entries. Keep the personal vault untouched. Record the build, Android version, refresh rate, local date, time zone and actual record count. The host fixtures do not populate Android.
@@ -42,7 +50,9 @@ Run the [calendar benchmark](PROGRESS.md#rust-host-baseline) separately from the
 
 On Android 15 and later, [Motion](app/src/main/java/app/muna/Motion.java) requests Android's high frame rate category on scrolling and animated views. Android controls the actual rate. Earlier versions keep platform defaults.
 
-With Smooth Display enabled and Battery Saver off, trace Home and Contacts flings, Settings scrolling, tab transitions, sheet opening and calendar selection. Include ten seconds at rest. Check FrameTimeline for missed deadlines and actual presentation intervals during motion. The refresh overlay shows display Hz; use frame data to measure app FPS. Repeat with Smooth Display off and separately with Battery Saver on. Restore the original settings.
+With Smooth Display enabled and Battery Saver off, trace Home and Contacts flings, Settings scrolling, tab transitions, sheet opening and calendar selection. Include ten seconds at rest. Check FrameTimeline for missed deadlines and actual presentation intervals during motion. The refresh overlay shows display Hz; use frame data to measure app FPS. Repeat with Smooth Display off.
+
+On Pixel 8a, restore Smooth Display before enabling Battery Saver. Battery Saver automatically disables Smooth Display. Run unplugged, confirm Battery Saver stays active through completion, then reconnect. Compare against the manual 60 Hz baseline. USB charging can disable Battery Saver, so record its state before reconnecting. Restore the original settings.
 
 ## Decisions from results
 

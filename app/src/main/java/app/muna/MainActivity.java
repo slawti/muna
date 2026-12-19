@@ -20,7 +20,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import javax.crypto.Cipher;
 
-public final class MainActivity extends Activity {
+public class MainActivity extends Activity {
     private static final int METHODS = BiometricManager.Authenticators.BIOMETRIC_STRONG
             | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
     private static final long TIMEOUT = 60_000;
@@ -76,7 +76,7 @@ public final class MainActivity extends Activity {
         lock("");
     }
 
-    private void endSession() {
+    void endSession() {
         if (work != null) work.close();
         work = null;
         snapshot = null;
@@ -90,7 +90,7 @@ public final class MainActivity extends Activity {
         handler.removeCallbacks(expire);
     }
 
-    private void lock(String message) {
+    final void lock(String message) {
         endSession();
         tabIndex = 0;
         display(R.layout.locked);
@@ -135,9 +135,8 @@ public final class MainActivity extends Activity {
                         return new VaultSession.Snapshot(session);
                     }, loaded -> {
                         if (inactive()) { lock(""); return; }
-                        snapshot = loaded;
                         editors = new Editors(MainActivity.this);
-                        showHome();
+                        unlocked(work, loaded);
                     }, () -> lock("Could not open the vault. Your saved dates were not changed."));
                 }
             });
@@ -146,6 +145,12 @@ public final class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (snapshot == null || !TabShell.back(this)) super.onBackPressed();
+    }
+
+    void unlocked(VaultWork active, VaultSession.Snapshot loaded) {
+        snapshot = loaded;
+        showHome();
+        if (loaded.newVault) editors.welcome();
     }
 
     private void showHome() {

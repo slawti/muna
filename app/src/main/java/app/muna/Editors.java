@@ -45,6 +45,17 @@ final class Editors {
         while (!sheets.isEmpty()) sheets.remove(sheets.size() - 1).dismiss();
     }
 
+    void welcome() {
+        Sheet sheet = new Sheet(activity.getString(R.string.welcome_question));
+        sheet.expand.setVisibility(View.GONE);
+        sheet.style(sheet.action(R.string.backup_restore, () -> {
+            sheet.dismiss();
+            activity.startRestore();
+        }), true, false);
+        sheet.action(R.string.welcome_start_fresh, sheet::dismiss);
+        sheet.show(false);
+    }
+
     void exportPassword() {
         passwordSheet(R.string.backup_export_title, true, activity::exportBackup);
     }

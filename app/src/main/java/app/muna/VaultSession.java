@@ -26,11 +26,13 @@ final class VaultSession {
         final JSONArray records;
         final int[] projection;
         final int today;
+        final boolean newVault;
 
         Snapshot(VaultSession session) {
             records = session.records;
             projection = session.projection;
             today = session.today;
+            newVault = session.vault.createdOnOpen();
         }
     }
 

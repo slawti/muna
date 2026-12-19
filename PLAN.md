@@ -1,6 +1,6 @@
 # Muna milestones
 
-**Milestone 7 in verification.** Backup export/restore and calendar spacing are user-verified on Pixel 8a. Device performance measurements and remaining edge-case checks remain in [PROGRESS.md](PROGRESS.md).
+**Milestone 7 in verification.** Pixel 8a results are in [PROGRESS.md](PROGRESS.md). Portability and accessibility checks remain.
 
 1. Establish the native Android shell, separate theme resources, draft bookmark mark, project documents, and Rust rule crate.
 2. Deliver one secure round trip: unlock, add date, close, reopen, unlock, see the countdown. Verify failed authentication, background timeout, phone lock, and recent-app privacy.
@@ -23,18 +23,22 @@ Work in small, independently verified steps. Preserve the existing Contacts buil
 - [x] Build: move edits, ID allocation and document serialization to Rust. Encrypted retry and concurrency checks passed.
 - [x] Build: compare host measurements and document the storage decision. Keep encrypted files pending Pixel save and memory measurements. Require separate approval before replacing the storage engine.
 - [x] Build: run automated checks, build the debug APK and record the user's Pixel 8a functional results separately.
-- [ ] Measure large-vault save times, frame delays and memory on the Pixel 8a using the [device checklist](PERFORMANCE.md#pixel-8a-timing-checklist-user-run).
+- [x] Measure large-vault save times, frame delays and memory on the Pixel 8a using the [automated benchmark](PERFORMANCE.md#automated-pixel-benchmark).
 
 ### Milestone 7 verification queue
 
 - [x] Install latest adaptive-refresh build on Pixel 8a and verify APK checksum.
 - [x] User confirms scrolling and motion feel smooth.
 - [x] Fix and verify calendar day-outline spacing.
-- [ ] Measure large-vault saves, frame timing, missed frames and peak memory.
-- [ ] Compare Smooth Display on/off and Battery Saver behavior; check idle frame activity.
-- [ ] Itemize wrong-password, damaged-file, cancellation and lock-mid-flow backup checks.
-- [ ] Verify cross-device or fresh-install restore.
-- [ ] Verify TalkBack, 200% font scale, all themes and large-list accessibility.
+- [x] Measure large-vault saves, frame timing, missed deadlines and peak memory.
+- [x] Compare Smooth Display on/off and check idle rendering on the results screen and while asleep.
+- [x] Check Battery Saver against the manual 60 Hz baseline.
+- [x] Check idle frame activity on Home and Contacts.
+- [x] Verify synthetic backup round trip, wrong-password rejection and damaged backup rejection in memory on Pixel.
+- [x] Verify restore UI errors, cancellation and locking mid-flow preserve the existing synthetic vault.
+- [x] Verify the welcome prompt appears on first unlock after a fresh install on Pixel 8a.
+- [ ] Verify restored records persist after reopening Muna and the welcome prompt stays dismissed.
+- [ ] Verify all themes and large-list accessibility.
 
 ## Milestone 4 — Home, editors and Settings
 
@@ -43,20 +47,34 @@ Implementation approved. Device checks remain separate from host results.
 - [x] Record design direction, behavior and acceptance checks.
 - [x] Preserve existing vault records, add date notes and local times, support editing and confirmed deletion from Home and Past, and limit birthday edits to the birthday.
 - [x] Recycle Home and Contacts rows using stable IDs and compare host timings.
-- [x] User confirmed Pixel 8a behavior after fixes. Large-list device timings, TalkBack and 200% font checks remain unreported.
+- [x] User confirmed Pixel 8a behavior after fixes. Large-list timings are in PROGRESS.md.
 - [x] Build shared themed sheets, calendar, time picker and animations for dates and contacts.
 - [x] Update the logo, appearance controls, defaults, Settings categories and optional bottom tabs.
 - [x] Review integration, run automated checks and build the APK. Give the user a Pixel 8a checklist from [SPEC.md](SPEC.md).
 
 ## Milestone 6 — Backup
 
-Replacement semantics approved 2026-12-17: full replacement after explicit confirmation; merge deferred.
+Current behavior: full replacement after explicit confirmation. Follow-up requested 2026-12-19: offer a choice to keep existing records when restoring. Decide how to select records and handle duplicates before implementation.
 
 - [x] Build: versioned Argon2id + AES-256-GCM backup format in Rust with bounded parameters and validation on both paths.
 - [x] Build: export and restore through the system file picker, password sheets, count-bearing replacement confirmation, staged atomic restore under the device key.
 - [x] Build: Rust format tests, encrypted JVM restore and JNI round-trip checks, four-ABI debug build.
-- [x] User confirmed the Pixel 8a build. Cross-device restore, lock mid-flow and the wrong-password path were not itemized; recheck before the milestone 7 verification pass.
+- [x] User confirmed same-device restore, cancellation, lock mid-flow and error handling on Pixel 8a. Portability remains in the Milestone 7 queue.
 
 ## Deferred GitHub presentation
 
 Keep the current banner pending approval of the proposed black background, white bookmark and small black **m**.
+
+## Roadmap for later
+
+Phase 1 continues Milestone 7. Phases 2–9 are proposals for later review. The priority is to get the existing app ready for release. Deferred and optional features can wait until after the first stable release.
+
+1. **Finish verification (current).** Follow the [Milestone 7 verification queue](#milestone-7-verification-queue), starting with restore safety using synthetic data. Check offline operation, fix issues and repeat affected checks.
+2. **Optimize performance.** Profile 10,000-record saves, peak memory, startup and unlock time. Optimize Rust–Android transfers where measurements justify it. Repeat the [Pixel 8a benchmarks](PERFORMANCE.md#automated-pixel-benchmark). Require evidence and separate approval before replacing encrypted file storage.
+3. **Harden vault security.** Distinguish first use from missing vault files. Test interrupted writes, low storage, migration and recovery without losing existing records. Review authentication, automatic locking, encryption and dependencies against [SECURITY.md](SECURITY.md).
+4. **Clean up the codebase.** Review Rust and Android responsibilities, simplify oversized components, remove redundant code, expand automated tests and update technical documentation.
+5. **Polish the UI.** Review every screen across themes for typography, spacing, alignment, motion and transitions. Check empty states, error messages, keyboard behavior and system navigation.
+6. **Revisit Workout (deferred).** When approved, support custom splits, exercise ordering, sets, reps, weights, progression and session completion. Preserve history independently of templates and include it in encrypted storage and backups.
+7. **Consider optional features.** Seek approval before adding date or birthday reminders, notifications, backup merging or further customization. Food tracking remains out of scope.
+8. **Prepare the first stable release.** Complete the security review and full regression tests. Optimize, version and sign the release APK. Update privacy documentation, clean up GitHub, refresh the README and screenshots, and revisit the banner before publishing.
+9. **Maintain the app.** Fix bugs, track Android compatibility, update dependencies, monitor performance and prioritize future features based on actual use.

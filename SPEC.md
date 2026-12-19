@@ -31,6 +31,10 @@
 
 ### User checks on Pixel 8a
 
+- Before testing, add a distinctive date and export the current records under a separate filename. In airplane mode, use local files. Cancel the picker, password sheet and replacement prompt with Back in separate attempts. Check that the distinctive date survives each cancellation, a damaged file, a wrong password and locking before confirmation. Confirm replacement only after checking the counts. The distinctive date should disappear and stay gone after restart.
+- Open Muna Benchmark and authenticate. Leave it foregrounded until it locks and shows results for 100, 1,000 and 10,000 records. Check save timing, Home and Contacts frame counts and peak RSS. Follow [PERFORMANCE.md](PERFORMANCE.md#automated-pixel-benchmark).
+- At 10,000 records, expect two deliberate pauses. Check each ten-second idle sample for zero frames and zero missing samples. Confirm the synthetic backup checks pass. Test picker cancellation and locking separately.
+
 - Use isolated synthetic data for migration and failure testing. Confirm authentication, retained dates and notes, contact edits and persistence after restart. Never use the personal vault for destructive tests.
 - Check scrolling, tab changes and save responsiveness with a large dataset. Lock during an edit and verify immediate privacy, then unlock and check the last committed state. Repeat the one-minute background check.
 
@@ -49,7 +53,7 @@
 - A fresh install uses Dark and Blue (`#44658B`). Upgrade preserves explicit theme and accent choices. Reset appearance restores Dark and Blue without changing tab visibility or vault data.
 - Apply a preset, a visually selected color and a valid hex color. Each survives restart. Invalid hex cannot be applied. Verify readable previews, selected states and logo colors against [DESIGN.md](DESIGN.md).
 - From Settings, open Appearance and Bottom navigation separately, then return with Back. Hide Contacts and Workout, restart, and restore them. Home and Settings remain accessible. Contact records and Home birthdays survive.
-- Date and contact editors share expandable sheets and the custom calendar. Select a distant year, cancel a picker, and check the previous draft. Check long notes, keyboard access, 200% text, TalkBack, disabled animations and all three themes on the Pixel 8a.
+- Date and contact editors share expandable sheets and the custom calendar. Select a distant year, cancel a picker, and check the previous draft. Check long notes, keyboard access, disabled animations and all three themes on the Pixel 8a.
 
 ## Milestone 6 acceptance checks
 
@@ -60,6 +64,8 @@
 
 ### User checks on Pixel 8a
 
+- After the first successful unlock of a fresh install, expect “Restore from a backup?” once. Start fresh, Back or cancelling the picker leaves Home open. Unlock again while empty and verify the prompt stays gone. Existing installs skip it. Restore remains available in Settings.
+- On a separate fresh install, choose Restore backup from the prompt and verify the picker, password, replacement counts and restored records after restart.
 - Use a test profile with synthetic records. Export with a password, pick a file location, and confirm the exported file opens after re-entering the password. A wrong password reports failure and changes nothing.
 - Restore on a second device or fresh install: unlock first, pick the backup, enter its password, read the replacement counts, cancel once and verify nothing changed, then confirm and verify every record, note and time matches. Restart and unlock to confirm persistence.
 - Lock during export or restore and verify all sheets close and no partial state appears after unlock. Finish the file picker within one minute or expect a relock; retry after unlocking.

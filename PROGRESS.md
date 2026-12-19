@@ -1,6 +1,68 @@
 # Muna progress
 
-**Milestone 7 in verification.** Adaptive motion and calendar spacing are user-verified on Pixel 8a. Large-vault saves, frame delays, peak memory and several backup edge cases remain unmeasured or unitemized. See [PLAN.md](PLAN.md).
+**Milestone 7 in verification.** Portability and accessibility checks remain in [PLAN.md](PLAN.md).
+
+## First unlock prompt (2026-12-19)
+
+Pixel 8a: user confirmed the welcome prompt works after a fresh install. Restore and restart results remain unreported for this install.
+
+Debug and benchmark APKs built. 27 Rust tests passed; two timing tests skipped. Encrypted JVM tests confirmed a new vault triggers the welcome flag and reopening an empty vault skips it. TalkBack and 200% font checks removed from this milestone at user request.
+
+## Pixel 8a restore UI (2026-12-19)
+
+User confirmed the offline checklist passed. Wrong password, damaged file, Back at confirmation and locking before confirmation preserved the original date. Confirmed replacement loaded the synthetic records, which survived restart. Restoring the original export also passed. The user requested more restore choices for a future update.
+
+## Restore preparation (2026-12-19, host only)
+
+27 Rust tests passed, two timing tests ignored. Encrypted JVM checks and FixturesTest passed. Debug APK built (SHA-256 `1D0A4399BE0C9EF3BCD33D9C437EF75287F5542BF43747D6F37E389A5A4E8DE6`); its only requested permission is USE_BIOMETRIC. Lint reported 20 warnings and one GestureBackNavigation error. Lint ignores the activity's explicit opt-out. Check Back gestures on the Pixel.
+
+Generated `valid.muna` and `damaged.muna` under `app/build/outputs/pixel/` using the synthetic 100-record fixture and test password `muna-test`. Host JNI reopened the first byte-for-byte and rejected the second after a final-byte change.
+
+## Idle lists and backup checks (2026-12-19)
+
+Pixel 8a, Android 17, user completed the updated [benchmark](PERFORMANCE.md#automated-pixel-benchmark) at 17:50:49. APK SHA-256 `3DB75C9635F9397679B0F7A6208DC6D4598199D46DB012E0FF78EF0252CCBCC7`. Home and Contacts each produced zero frames and zero missing samples over ten idle seconds at 10,000 records. All 7,089 measured scrolling frames met their deadlines. No missing samples.
+
+Save median/p95 in ms: 100 records 16.68/25.00, 1,000 records 25.92/35.21, 10,000 records 105.84/167.19. Process peak RSS reached 484,072 KiB before backup checks.
+
+The 100-record synthetic backup reopened byte-for-byte. Wrong password and a changed final byte each caused rejection. The session still held 10,000 records. This in-memory test skipped file selection, restore confirmation and replacement. Local checks: 27 Rust tests and encrypted JVM checks passed. Debug and benchmark APKs built.
+
+## Milestone 7 — isolated benchmark (2026-12-19)
+
+Local checks: 27 Rust tests passed, two timing tests ignored. Encrypted JVM checks passed. `core/tests/FixturesTest.java` passed JNI projection and edit checks at all three sizes. Debug and benchmark APKs built.
+
+User completed one [benchmark run](PERFORMANCE.md#automated-pixel-benchmark) on Pixel 8a, Android 17. Base `e53af93` plus working changes, benchmark APK SHA-256 `340D9CB23787FAB2C3B2535FB30E46BB83D041690790C758D132B7AD9998481B`. Five warmups and 30 measured encrypted title edits per size, ten seconds scrolling per list. Times are median/p95 in ms.
+
+| Records | Save to frame commit | Home frame | Home late | Contacts frame | Contacts late | Process peak RSS (KiB) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 15.24/19.35 | 5.81/8.70 | 0/1193 | 5.85/8.57 | 0/1184 | 252548 |
+| 1,000 | 25.14/33.00 | 6.36/9.09 | 1/1192 | 5.78/8.02 | 1/1185 | 294012 |
+| 10,000 | 96.34/112.85 | 6.23/9.06 | 0/1192 | 6.39/8.88 | 0/1184 | 493660 |
+
+Zero missing samples. At 10,000 records p95 exceeded the provisional 100 ms target. Profile save stages before changing storage. Peak RSS includes fixture setup and prior sizes. Bytes written, physical presentation, display settings and time zone unavailable.
+
+### Smooth Display comparison (2026-12-19)
+
+User repeated the same benchmark with Smooth Display off (60 Hz cap), Battery Saver off. Recent presentation intervals clustered at 16.7–16.8 ms versus 8.3–8.4 ms with Smooth Display on. One late frame in 3,576 samples versus two in 7,130. Zero missing samples. Same process, so peak RSS carried over.
+
+| Records | Save median/p95 ms | Home median/p95 ms | Contacts median/p95 ms | Late frames |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 16.68/34.30 | 6.77/10.28 | 7.56/10.35 | 1 Contacts |
+| 1,000 | 33.39/36.26 | 7.12/10.27 | 7.49/10.22 | 0 |
+| 10,000 | 115.71/136.04 | 7.01/10.54 | 7.72/10.82 | 0 |
+
+`gfxinfo` recorded zero new frames over ten seconds on the visible results screen in each mode and while asleep with Smooth Display on. CPU wakeups and battery drain remain unmeasured.
+
+### Battery Saver (2026-12-19)
+
+Pixel 8a, same APK and process. Android recorded Battery Saver on at 17:44:41, benchmark completion at 17:45:59 and Battery Saver off at 17:46:04. Presentation intervals clustered at 16.7–16.8 ms. Two late frames in 3,576 samples, zero missing. Peak RSS carried over.
+
+| Records | Save median/p95 ms | Home median/p95 ms | Contacts median/p95 ms | Late frames |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 17.10/32.59 | 6.52/10.43 | 7.24/9.49 | 1 Home |
+| 1,000 | 33.38/37.76 | 6.96/10.12 | 7.30/10.63 | 1 Home |
+| 10,000 | 115.07/176.02 | 7.09/10.50 | 7.65/10.04 | 0 |
+
+At 10,000 records, median save time was within 1 ms of manual 60 Hz. Save p95 was 39.98 ms higher. One run per mode with different charging conditions cannot establish the cause. No energy measurement.
 
 ## Milestone 7 — adaptive refresh (2026-12-17)
 
@@ -60,7 +122,7 @@ Reproduce from the project root after the [GNU setup](AGENTS.md). The desktop te
 cargo build --release --manifest-path core/Cargo.toml --locked
 $json = (Get-ChildItem "$home/.gradle/caches/modules-2/files-2.1/org.json/json/20180813/*/json-20180813.jar").FullName
 $cp = "$json;$env:ANDROID_HOME/platforms/android-36/android.jar"
-javac -cp $cp -d core/target/migration app/src/main/java/app/muna/Rules.java app/src/main/java/app/muna/Vault.java app/src/main/java/app/muna/VaultSession.java app/src/main/java/app/muna/VaultWork.java core/tests/Migration.java
+javac -cp $cp -d core/target/migration app/src/main/java/app/muna/Backup.java app/src/main/java/app/muna/Rules.java app/src/main/java/app/muna/Vault.java app/src/main/java/app/muna/VaultSession.java app/src/main/java/app/muna/VaultWork.java core/tests/Migration.java
 java -ea '-Djava.library.path=core/target/release' -cp "core/target/migration;$cp" app.muna.Migration
 ```
 
