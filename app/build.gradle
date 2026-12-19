@@ -4,6 +4,12 @@ android {
     namespace 'app.muna'
     compileSdk 36
     ndkVersion '27.1.12297006'
+    buildTypes {
+        benchmark {
+            applicationIdSuffix '.benchmark'
+            signingConfig signingConfigs.debug
+        }
+    }
     defaultConfig {
         applicationId 'app.muna'
         minSdk 30

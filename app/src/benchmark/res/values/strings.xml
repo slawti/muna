@@ -1,0 +1,4 @@
+<resources>
+    <string name="locked">Muna Benchmark · Synthetic data only</string>
+    <string name="unlock">Unlock and run benchmark</string>
+</resources>
