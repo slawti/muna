@@ -16,6 +16,37 @@
 6. Export and restore a portable, authenticated, password-encrypted backup. Confirm replacement semantics before enabling destructive restore.
 7. Verify offline operation, accessibility, themes, responsiveness, encryption, and cross-device restore on Android hardware. Notifications are undecided; food tracking is out of scope.
 
+### Save-path candidates (unmeasured)
+
+A read of the edit path found these before any storage change. Each needs the Pixel baseline above and a before/after run on the same dataset. None alters the file format or the security checks.
+
+- [ ] Build: build the edit's view blob from the rows the edit already parsed, instead of parsing the serialized document a second time through `view_at`. Assert equality with `view_at` across synthetic documents.
+- [ ] Build: return the changed row and projection from an edit and reuse unchanged `Record` objects in Java, as `refreshDay` already does. Record allocations and decode time before and after.
+- [ ] Build: verify the staged file with a digest over a bounded buffer instead of loading a second full copy. Keep the [SECURITY.md](SECURITY.md) comparison.
+- [ ] Build: encrypt into the staged stream so no intermediate ciphertext copy is allocated.
+- [ ] Build: index the ID lookup used by edits instead of scanning the row list.
+- [ ] Run: repeat the benchmark and record whether [indexed storage](ARCHITECTURE.md#storage-evolution) is still needed at 10,000 records.
+
+### Optimization phases
+
+Ordered by impact, largest cost last because it changes storage. The estimates are projections from host timings and the 2026-12-19 Pixel runs; the instrumented baseline decides the order. Numbers are in [PERFORMANCE.md](PERFORMANCE.md#optimization-phases).
+
+**Phase 0 — instrument.** Stage marks in the benchmark APK for queue wait, Rust edit, JNI transfer, decode, encryption, staging write, `sync`, verification, replacement and frame commit. Split the host edit benchmark into parse, validate and sort, serialize, blob and copy. Report document size and bytes moved per stage. Test whether a direct buffer removes one JNI copy of a large document.
+
+**Phase 1 — copies and passes, no format change.** Single-parse edit; incremental view that reuses unchanged rows; digest-based staged verification over a bounded buffer; encryption straight into the staged stream; one cipher per session; ID-indexed lookup; pre-sized Rust buffers; lazy row text decoding.
+
+**Phase 2 — shrink the document.** Compress before encryption with a bounded decompressed size, so the write, `sync`, read-back, encryption, decryption and JNI copies shrink together. Keep existing files readable through a version bump and a migration test. Use the same container for backups.
+
+**Phase 3 — stop rewriting the vault.** Prefer a paged encrypted store: fixed-size pages, per-page nonce derived from the page index, an encrypted index from record IDs to pages, and a metadata page committed last. An append-only log with compaction is the fallback. Requires a journal, interruption and migration tests, and the approval recorded in [ARCHITECTURE.md](ARCHITECTURE.md#storage-evolution).
+
+**Phase 4 — startup and unlock.** Time cold launch against its target. Build only the visible tab and defer the other list and the search index to first use.
+
+**Phase 5 — search and lists.** Touch only if Phase 0 shows a repeatable delay. The first index is already 6.93 ms at 10,000 records.
+
+**Phase 6 — backup.** Keep Argon2id at 64 MiB and 3 passes. Consider a higher parallelism lane count at equal memory cost if the header allows it.
+
+**Do not.** Rewrite the interface in Rust, weaken KDF parameters, drop staged verification or `sync`, or tune against an emulator.
+
 ## Architecture and performance foundation
 
 Work in small, independently verified steps. Preserve the existing Contacts build's behavior throughout.

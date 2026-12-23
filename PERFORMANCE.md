@@ -33,6 +33,23 @@ Treat these as provisional Pixel 8a targets. Record actual results before settin
 | Idle | CPU and wakeups while settled or backgrounded | Near-zero CPU, no continuous polling |
 | Offline operation | Network requests | Zero |
 
+## Optimization phases
+
+Projected effect at 10,000 records against the 2026-12-19 Pixel baseline of 112.85 ms median save and 484 MB peak RSS, plus the 90.69 ms host unlock. These are projections, not results. Each phase runs the same dataset and benchmark before and after, and counts only when the number moves.
+
+| Phase | Save | Unlock | Peak RSS | Format change | Risk |
+| --- | ---: | ---: | ---: | --- | --- |
+| Baseline | 113 ms | 91 ms | 484 MB | - | - |
+| 0 instrument | measured | measured | measured | no | none |
+| 1 copies and passes | ~85 ms | ~80 ms | ~400 MB | no | low |
+| 2 compression | ~45 ms | ~50 ms | ~250 MB | version bump | medium |
+| 3 paged storage | ~10 ms | ~20 ms | under 150 MB | new engine | high |
+| 4-6 startup, search, backup | - | -20 ms | - | no | low |
+
+Phase 1 is bounded by the 41.58 ms median desktop edit, which caps what removing the second parse and the copies can return. Phase 2 shrinks every later stage at once by moving fewer bytes. Phase 3 is the only change that makes an edit cost stop growing with record count.
+
+Phase 3 changes durability and failure handling. It needs a journal, interruption tests, a migration path and the approval described in [ARCHITECTURE.md](ARCHITECTURE.md#storage-evolution). Do not weaken Argon2id parameters, staged verification or `sync` to reach these numbers.
+
 ## Repeatable measurements
 
 Run the [calendar benchmark](PROGRESS.md#rust-host-baseline) separately from the [JNI benchmark](PROGRESS.md#rust-validation-and-ordering-2026-12-17). The latter checks ordering and measures a version 2 contact edit. [Edit timings](PROGRESS.md#rust-record-edits-2026-12-17) exclude Android encryption, storage and rendering.
