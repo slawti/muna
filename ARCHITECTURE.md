@@ -36,4 +36,16 @@ Rust owns version 2 serialization, ID allocation, add, replace and delete. Andro
 
 Keep existing encrypted files for this milestone. Host edits at 10,000 records cost about 40 ms before encryption and rendering. Measure end-to-end Pixel saves and memory before considering indexed storage. A replacement requires separate approval, migration tests and protection for journals and temporary files.
 
+## Rejected: full Rust interface rewrite
+
+Keep the native Android interface. Replacing the screens with a Rust UI toolkit was considered and rejected. Reopen only if a measured delay appears that the platform layer cannot address.
+
+- Save time is dominated by AES-GCM, the staged write, `sync`, read-back verification and document copies. None of that depends on the interface language, and the Rust edit is already the largest single stage at 10,000 records.
+- Scrolling already holds the display rate with no missed deadline at 10,000 records, so the interface has no frame budget to recover.
+- Keystore, `BiometricPrompt`, the system file picker, lifecycle, insets, input methods and accessibility stay Kotlin or Java no matter which renderer draws the screen, so the platform layer and its JNI boundary remain.
+- Android accessibility trees remain uneven across Rust toolkits. Slint published one in late 2026 and several others provide none. Losing TalkBack, font scaling or localized date formatting would be a regression.
+- A portable Rust vault would replace hardware-backed key unwrap with a password KDF, which is weaker and slower to unlock.
+
+Cross-platform frameworks are rejected on maturity for this milestone. Exact is pre-1.0, ships no Android distribution and builds from a repository checkout.
+
 See [SECURITY.md](SECURITY.md) for failure handling and [PLAN.md](PLAN.md) for sequencing.

@@ -2,6 +2,12 @@
 
 **Milestone 7 complete for the agreed scope.** Next session: [extend Muna Benchmark on Pixel 8a](PLAN.md#next-session-phase-2--pixel-8a-performance). The new automated measurements are pending.
 
+## Save path review (2026-12-24, host only, unmeasured)
+
+Reading the edit path found four costs the earlier "one Rust pass" note did not cover. [records.rs](core/src/records.rs) serializes the edited document and then parses it again through `view_at` to build the blob, so one edit makes two validation and ordering passes. [VaultSession.update](app/src/main/java/app/muna/VaultSession.java) decodes every row for a one-row change, while `refreshDay` already reuses rows when IDs match. [Vault.save](app/src/main/java/app/muna/Vault.java) allocates the ciphertext, a second copy to prefix the IV, and a third full read of the staged file for the comparison SECURITY.md requires.
+
+No code changed and no timing was taken. Candidates are queued in [PLAN.md](PLAN.md#save-path-candidates-unmeasured). The 41.58 ms median desktop edit at 10,000 records bounds the Rust side of those changes. A full Rust interface rewrite was evaluated and rejected in [ARCHITECTURE.md](ARCHITECTURE.md#rejected-full-rust-interface-rewrite).
+
 ## Search responsiveness and unlock stages (2026-12-19)
 
 Pixel 8a: user confirmed the Rust view build passed its checklist. Unlock felt faster but still had a delay. First search stalled text entry. After indexing and filtering moved to the serial vault worker, the user approved the updated build, including search, header alignment, wider cards and OLED contrast. Device latency remains unmeasured for this build.
