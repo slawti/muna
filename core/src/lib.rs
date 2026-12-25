@@ -5,15 +5,15 @@ use jni::objects::{JByteArray, JClass, JValue};
 use jni::JNIEnv;
 use zeroize::Zeroizing;
 
-fn read_bytes(env: &JNIEnv, input: JByteArray) -> Option<Zeroizing<Vec<u8>>> {
-    if input.is_null() || env.get_array_length(&input).ok()? as usize > records::MAX_BYTES {
+fn read_bytes(env: &JNIEnv, input: &JByteArray) -> Option<Zeroizing<Vec<u8>>> {
+    if input.is_null() || env.get_array_length(input).ok()? as usize > records::MAX_BYTES {
         return None;
     }
     Some(Zeroizing::new(env.convert_byte_array(input).ok()?))
 }
 
 #[no_mangle]
-pub extern "system" fn Java_app_muna_Rules_edit(
+pub extern "system" fn Java_app_muna_Rules_editTimed(
     mut env: JNIEnv,
     _class: JClass,
     input: JByteArray,
@@ -21,14 +21,16 @@ pub extern "system" fn Java_app_muna_Rules_edit(
     draft: JByteArray,
     today: i32,
     minute: i32,
+    timing: jni::objects::JLongArray,
 ) -> jni::sys::jobject {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let bytes = read_bytes(&env, input)?;
+        let bytes = read_bytes(&env, &input)?;
         let draft = if draft.is_null() {
             None
         } else {
-            Some(read_bytes(&env, draft)?)
+            Some(read_bytes(&env, &draft)?)
         };
+        let start = (!timing.is_null()).then(std::time::Instant::now);
         let change = records::edit_at(
             &bytes,
             id,
@@ -36,6 +38,10 @@ pub extern "system" fn Java_app_muna_Rules_edit(
             today,
             minute,
         )?;
+        if let Some(start) = start {
+            env.set_long_array_region(&timing, 0, &[start.elapsed().as_nanos() as i64])
+                .ok()?;
+        }
         let data = Zeroizing::new(change.data);
         let output = env.byte_array_from_slice(&data).ok()?;
         let table = env.byte_array_from_slice(&change.table).ok()?;
@@ -66,7 +72,7 @@ pub extern "system" fn Java_app_muna_Rules_migrate(
     today: i32,
 ) -> jni::sys::jbyteArray {
     std::panic::catch_unwind(|| {
-        let bytes = read_bytes(&env, input)?;
+        let bytes = read_bytes(&env, &input)?;
         let data = Zeroizing::new(records::migrate(&bytes, today)?);
         Some(env.byte_array_from_slice(&data).ok()?.into_raw())
     })
@@ -84,7 +90,7 @@ pub extern "system" fn Java_app_muna_Rules_view(
     minute: i32,
 ) -> jni::sys::jbyteArray {
     std::panic::catch_unwind(|| {
-        let bytes = read_bytes(&env, input)?;
+        let bytes = read_bytes(&env, &input)?;
         let view = Zeroizing::new(records::view_at(&bytes, today, minute)?);
         Some(env.byte_array_from_slice(&view).ok()?.into_raw())
     })
@@ -101,8 +107,8 @@ pub extern "system" fn Java_app_muna_Backup_seal(
     password: JByteArray,
 ) -> jni::sys::jbyteArray {
     std::panic::catch_unwind(|| {
-        let data = read_bytes(&env, document)?;
-        let password = read_bytes(&env, password)?;
+        let data = read_bytes(&env, &document)?;
+        let password = read_bytes(&env, &password)?;
         let sealed = Zeroizing::new(backup::seal(&data, &password)?);
         Some(env.byte_array_from_slice(&sealed).ok()?.into_raw())
     })
@@ -123,7 +129,7 @@ pub extern "system" fn Java_app_muna_Backup_open(
             return None;
         }
         let bytes = Zeroizing::new(env.convert_byte_array(file).ok()?);
-        let password = read_bytes(&env, password)?;
+        let password = read_bytes(&env, &password)?;
         let data = Zeroizing::new(backup::open(&bytes, &password)?);
         Some(env.byte_array_from_slice(&data).ok()?.into_raw())
     })

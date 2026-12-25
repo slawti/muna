@@ -77,23 +77,32 @@ final class VaultSession {
     }
 
     void update(long id, JSONObject replacement) throws Exception {
+        update(id, replacement, null);
+    }
+
+    void update(long id, JSONObject replacement, long[] timing) throws Exception {
+        if (timing != null) timing[1] = System.nanoTime();
         if (!isOpen() || (id == -1 && replacement == null)) throw new IOException();
         int day = day(), at = minute();
         byte[] draft = replacement == null ? null : replacement.toString().getBytes(StandardCharsets.UTF_8);
         Rules.Change change;
-        try { change = Rules.edit(document, id, draft, day, at); }
+        if (timing != null) timing[2] = System.nanoTime();
+        try { change = Rules.editTimed(document, id, draft, day, at, timing); }
         finally { if (draft != null) Arrays.fill(draft, (byte)0); }
+        if (timing != null) timing[3] = System.nanoTime();
         if (change == null) throw new IOException("Invalid edit");
-        Records view = Records.decode(change.view);
-        if (view == null) throw new IOException("Invalid edit");
         try {
-            vault.save(change.data);
+            Records view = records.apply(change, id, replacement == null);
+            if (view == null) throw new IOException("Invalid edit");
+            if (timing != null) timing[4] = System.nanoTime();
+            vault.save(change.data, timing);
             Arrays.fill(document, (byte)0);
             document = change.data;
             records = view;
             today = day;
             minute = at;
         } finally {
+            Arrays.fill(change.view, (byte)0);
             if (change.data != document) Arrays.fill(change.data, (byte)0);
         }
     }

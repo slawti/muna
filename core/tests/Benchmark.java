@@ -60,6 +60,7 @@ final class Benchmark {
         for (int size : new int[]{100, 1000, 10000}) {
             byte[] data = ("[" + String.join(",", Collections.nCopies(size/10, block.toString())) + "]").getBytes(StandardCharsets.UTF_8);
             byte[] current = Rules.migrate(data, TODAY);
+            Records before = Records.decode(Rules.view(current, TODAY, 0));
             int[] expected = original(size);
             time(size + " per-row", () -> original(size), expected);
             time(size + " batch", () -> Records.decode(Rules.view(current, TODAY, 0)).projection, expected);
@@ -67,7 +68,7 @@ final class Benchmark {
             time(size + " v2 edit", () -> {
                 Rules.Change change = Rules.edit(current, 4, draft, TODAY, 0);
                 if (change.id != 4 || change.index != 3) throw new AssertionError();
-                return Records.decode(change.view).projection;
+                return before.apply(change, 4, false).projection;
             }, expected);
         }
     }

@@ -36,7 +36,7 @@ final class Records {
     private static Records parse(byte[] blob) {
         int at = 0;
         int size = readInt(blob, at);
-        if (size < 1) return null;
+        if (size < 1 || size > (blob.length - 8) / 4) return null;
         at += 4;
         int[] projection = new int[size];
         for (int i = 0; i < size; i++) {
@@ -44,7 +44,7 @@ final class Records {
             at += 4;
         }
         int count = readInt(blob, at);
-        if (count < 0) return null;
+        if (count < 0 || count > (blob.length - at) / 32) return null;
         at += 4;
         Record[] rows = new Record[count];
         for (int i = 0; i < count; i++) {
@@ -54,8 +54,8 @@ final class Records {
             for (int f = 0; f < 6; f++) {
                 int length = readInt(blob, at);
                 at += 4;
-                if (length < 0) continue;
-                if (at + length > blob.length) return null;
+                if (length == -1) continue;
+                if (length < 0 || length > blob.length - at) return null;
                 text[f] = Arrays.copyOfRange(blob, at, at + length);
                 at += length;
             }
@@ -75,6 +75,28 @@ final class Records {
 
     Records withProjection(int[] next) {
         return new Records(next, rows);
+    }
+
+    // Keep the published snapshot immutable, including while the staged write is pending.
+    Records apply(Rules.Change change, long requested, boolean delete) {
+        Records delta = decode(change.view);
+        if (delta == null || delta.rows.length != (delete ? 0 : 1) || change.id <= 0) return null;
+        if (!delete && delta.rows[0].id != change.id) return null;
+        int index = change.index;
+        Record[] next;
+        if (requested == -1) {
+            if (delete || index != rows.length) return null;
+            next = Arrays.copyOf(rows, rows.length + 1);
+        } else {
+            if (index < 0 || index >= rows.length || change.id != requested || rows[index].id != requested) return null;
+            if (delete) {
+                next = new Record[rows.length - 1];
+                System.arraycopy(rows, 0, next, 0, index);
+                System.arraycopy(rows, index + 1, next, index, next.length - index);
+            } else next = rows.clone();
+        }
+        if (!delete) next[index] = delta.rows[0];
+        return new Records(delta.projection, next);
     }
 
     // Field order matches the Rust blob: title, name, date, time, notes, birthday.

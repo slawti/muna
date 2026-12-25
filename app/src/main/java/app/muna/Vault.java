@@ -3,6 +3,7 @@ package app.muna;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -64,7 +65,7 @@ final class Vault {
         if (wrapped == null) {
             key = new byte[32];
             new SecureRandom().nextBytes(key);
-            write(envelope, pack(authenticated, key));
+            write(envelope, pack(authenticated, key), null);
         } else key = authenticated.doFinal(wrapped, IV, wrapped.length - IV);
         if (!records.exists()) return new byte[]{'[', ']'};
         if (Files.size(records.toPath()) > 20L * 1024 * 1024 + IV + 16) throw new IOException("Oversized vault");
@@ -76,9 +77,13 @@ final class Vault {
     }
 
     void save(byte[] plaintext) throws Exception {
+        save(plaintext, null);
+    }
+
+    void save(byte[] plaintext, long[] timing) throws Exception {
         Cipher cipher = Cipher.getInstance(AES);
         cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"));
-        write(records, pack(cipher, plaintext));
+        write(records, pack(cipher, plaintext), timing);
     }
 
     private static byte[] pack(Cipher cipher, byte[] data) throws Exception {
@@ -90,18 +95,43 @@ final class Vault {
         return blob;
     }
 
-    private void write(File target, byte[] blob) throws IOException {
+    private void write(File target, byte[] blob, long[] timing) throws IOException {
+        if (timing != null) timing[5] = System.nanoTime();
         File stage = new File(target.getParentFile(), target.getName() + ".tmp");
         try (FileOutputStream stream = new FileOutputStream(stage)) {
             stream.write(blob);
+            if (timing != null) timing[6] = System.nanoTime();
             stream.getFD().sync();
         }
-        if (Files.size(stage.toPath()) != blob.length || !Arrays.equals(blob, Files.readAllBytes(stage.toPath()))) {
+        if (timing != null) timing[7] = System.nanoTime();
+        if (!matches(stage, blob)) {
             throw new IOException("Staged ciphertext mismatch");
         }
         // After this check the commit may finish. The next unlock waits behind it.
+        if (timing != null) timing[8] = System.nanoTime();
         if (revoked) throw new IOException("Session locked");
         Files.move(stage.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        if (timing != null) timing[9] = System.nanoTime();
+    }
+
+    static boolean matches(File stage, byte[] expected) throws IOException {
+        if (Files.size(stage.toPath()) != expected.length) return false;
+        byte[] buffer = new byte[Math.min(expected.length, 64 * 1024)];
+        byte[] block = expected.length == buffer.length ? expected : new byte[buffer.length];
+        try (FileInputStream input = new FileInputStream(stage)) {
+            for (int offset = 0; offset < expected.length;) {
+                int n = input.read(buffer, 0, Math.min(buffer.length, expected.length - offset));
+                if (n <= 0) return false;
+                if (n == buffer.length) {
+                    if (block != expected) System.arraycopy(expected, offset, block, 0, n);
+                    if (!Arrays.equals(block, buffer)) return false;
+                } else {
+                    for (int i = 0; i < n; i++) if (buffer[i] != expected[offset + i]) return false;
+                }
+                offset += n;
+            }
+            return input.read() == -1;
+        }
     }
 
     void close() {

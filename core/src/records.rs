@@ -89,7 +89,19 @@ fn minute(text: &str) -> Option<i32> {
 }
 
 // Parse once: validation, ordered projection and the borrowed rows all come from the same pass.
-struct Scan<'a, 'de>(NaiveDate, Option<i64>, Option<&'a mut Vec<Record<'de>>>, i32);
+struct Edit<'de> {
+    id: i64,
+    replacement: Option<Record<'de>>,
+    index: Option<usize>,
+}
+
+struct Scan<'a, 'de>(
+    NaiveDate,
+    Option<i64>,
+    Option<&'a mut Vec<Record<'de>>>,
+    i32,
+    Option<&'a mut Edit<'de>>,
+);
 
 impl<'de> Visitor<'de> for Scan<'_, 'de> {
     type Value = Vec<i32>;
@@ -99,69 +111,124 @@ impl<'de> Visitor<'de> for Scan<'_, 'de> {
     }
 
     fn visit_seq<A: SeqAccess<'de>>(mut self, mut records: A) -> Result<Self::Value, A::Error> {
-        let today = self.0;
-        let mut contacts = Vec::new();
-        let mut home = Vec::new();
-        let mut ids = std::collections::HashSet::new();
-        let invalid = || A::Error::custom("invalid record");
+        let mut projection = Projection::default();
         for index in 0..=MAX_RECORDS {
-            let Some(record) = records.next_element::<Record>()? else {
+            let Some(mut record) = records.next_element::<Record>()? else {
                 break;
             };
-            match (self.1, record.id) {
-                (None, None) => (),
-                (Some(next), Some(id)) if id > 0 && id < next && ids.insert(id) => (),
-                _ => return Err(invalid()),
+            if index == MAX_RECORDS {
+                return Err(A::Error::custom("too many records"));
             }
-            // The Android editors use String.trim(), which strips chars through U+0020.
-            let label = record
-                .name
-                .as_ref()
-                .or(record.title.as_ref())
-                .ok_or_else(invalid)?;
-            if index == MAX_RECORDS || !label.bytes().any(|b| b > b' ') {
-                return Err(invalid());
-            }
-            match (
-                &record.name,
-                &record.title,
-                &record.date,
-                &record.time,
-                &record.birthday,
-            ) {
-                (Some(_), None, None, None, birthday) => {
-                    contacts.push(index);
-                    if let Some(Some(text)) = birthday {
-                        let birthday = date(text)
-                            .and_then(|d| d.with_year(2000))
-                            .ok_or_else(invalid)?;
-                        let days = crate::birthday_days_until(
-                            today.year(),
-                            today.ordinal() as i32,
-                            birthday.ordinal() as i32,
-                        );
-                        home.push((!index, days, 1440));
-                    }
+            let output = self.2.as_ref().map_or(index, |rows| rows.len() as i32);
+            if let Some(edit) = self.4.as_mut().filter(|e| record.id == Some(e.id)) {
+                if edit.index.replace(output as usize).is_some() {
+                    return Err(A::Error::custom("duplicate edit ID"));
                 }
-                (None, Some(_), Some(text), time, None) => {
-                    if self.1.is_none() && (time.is_some() || record.notes.is_some()) {
-                        return Err(invalid());
-                    }
-                    let at = match time {
-                        Some(t) => minute(t).ok_or_else(invalid)?,
-                        None => 1440,
-                    };
-                    let event = date(text).ok_or_else(invalid)?;
-                    let days = crate::days_until(today.to_epoch_days(), event.to_epoch_days());
-                    home.push((index, i32::try_from(days).map_err(|_| invalid())?, at));
+                // Validate even the row being removed. Never repair malformed input by deleting it.
+                Projection::default()
+                    .push(&record, index, self.0, self.1)
+                    .ok_or_else(|| A::Error::custom("invalid original record"))?;
+                let Some(row) = edit.replacement.take() else {
+                    continue;
+                };
+                if record.name.is_some() != row.name.is_some() {
+                    return Err(A::Error::custom("changed record kind"));
                 }
-                _ => return Err(invalid()),
+                record = row;
             }
+            projection
+                .push(&record, output, self.0, self.1)
+                .ok_or_else(|| A::Error::custom("invalid record"))?;
             if let Some(rows) = self.2.as_mut() {
                 rows.push(record);
             }
         }
-        let past = |days, at| days < 0 || (days == 0 && at <= self.3);
+        if let Some(edit) = self.4.filter(|e| e.id == -1) {
+            let rows = self.2.ok_or_else(|| A::Error::custom("missing rows"))?;
+            let row = edit
+                .replacement
+                .take()
+                .ok_or_else(|| A::Error::custom("missing draft"))?;
+            let next = self
+                .1
+                .and_then(|id| id.checked_add(1))
+                .ok_or_else(|| A::Error::custom("ID exhausted"))?;
+            projection
+                .push(&row, rows.len() as i32, self.0, Some(next))
+                .ok_or_else(|| A::Error::custom("invalid addition"))?;
+            edit.index = Some(rows.len());
+            rows.push(row);
+        }
+        Ok(projection.finish(self.3))
+    }
+}
+
+#[derive(Default)]
+struct Projection {
+    contacts: Vec<i32>,
+    home: Vec<(i32, i32, i32)>,
+    ids: std::collections::HashSet<i64>,
+}
+
+impl Projection {
+    fn push(
+        &mut self,
+        record: &Record,
+        index: i32,
+        today: NaiveDate,
+        next_id: Option<i64>,
+    ) -> Option<()> {
+        match (next_id, record.id) {
+            (None, None) => (),
+            (Some(next), Some(id)) if id > 0 && id < next && self.ids.insert(id) => (),
+            _ => return None,
+        }
+        // The Android editors use String.trim(), which strips chars through U+0020.
+        let label = record.name.as_ref().or(record.title.as_ref())?;
+        if index == MAX_RECORDS || !label.bytes().any(|b| b > b' ') {
+            return None;
+        }
+        match (
+            &record.name,
+            &record.title,
+            &record.date,
+            &record.time,
+            &record.birthday,
+        ) {
+            (Some(_), None, None, None, birthday) => {
+                self.contacts.push(index);
+                if let Some(Some(text)) = birthday {
+                    let birthday = date(text)?.with_year(2000)?;
+                    let days = crate::birthday_days_until(
+                        today.year(),
+                        today.ordinal() as i32,
+                        birthday.ordinal() as i32,
+                    );
+                    self.home.push((!index, days, 1440));
+                }
+            }
+            (None, Some(_), Some(text), time, None) => {
+                if next_id.is_none() && (time.is_some() || record.notes.is_some()) {
+                    return None;
+                }
+                let at = match time {
+                    Some(t) => minute(t)?,
+                    None => 1440,
+                };
+                let event = date(text)?;
+                let days = crate::days_until(today.to_epoch_days(), event.to_epoch_days());
+                self.home.push((index, i32::try_from(days).ok()?, at));
+            }
+            _ => return None,
+        }
+        Some(())
+    }
+
+    fn finish(self, now: i32) -> Vec<i32> {
+        let Self {
+            contacts, mut home, ..
+        } = self;
+        let past = |days, at| days < 0 || (days == 0 && at <= now);
         home.sort_by_key(|&(_, days, at)| {
             if past(days, at) {
                 (true, -days, -at)
@@ -183,7 +250,7 @@ impl<'de> Visitor<'de> for Scan<'_, 'de> {
                 },
             ]
         }));
-        Ok(result)
+        result
     }
 }
 
@@ -223,7 +290,13 @@ pub fn project_at(json: &[u8], today: i32, now: i32) -> Option<Vec<i32>> {
     };
     let mut input = serde_json::Deserializer::from_slice(array);
     let result = input
-        .deserialize_seq(Scan(NaiveDate::from_epoch_days(today)?, next, None, now))
+        .deserialize_seq(Scan(
+            NaiveDate::from_epoch_days(today)?,
+            next,
+            None,
+            now,
+            None,
+        ))
         .ok()?;
     input.end().ok()?;
     Some(result)
@@ -285,7 +358,10 @@ fn blob(projection: &[i32], rows: &[Record]) -> Vec<u8> {
         ] {
             put_text(&mut out, text);
         }
-        put_text(&mut out, row.birthday.as_ref().and_then(|value| value.as_deref()));
+        put_text(
+            &mut out,
+            row.birthday.as_ref().and_then(|value| value.as_deref()),
+        );
     }
     out
 }
@@ -307,6 +383,7 @@ pub fn view_at(json: &[u8], today: i32, now: i32) -> Option<Vec<u8>> {
             Some(vault.next_id),
             Some(&mut rows),
             now,
+            None,
         ))
         .ok()?;
     input.end().ok()?;
@@ -315,26 +392,20 @@ pub fn view_at(json: &[u8], today: i32, now: i32) -> Option<Vec<u8>> {
 
 /// A draft has no ID. -1 adds it; a missing draft deletes an existing ID.
 pub fn edit_at(json: &[u8], id: i64, draft: Option<&[u8]>, today: i32, now: i32) -> Option<Change> {
-    if json.len() > MAX_BYTES || draft.is_some_and(|b| b.len() > MAX_BYTES) {
+    if json.len() > MAX_BYTES
+        || draft.is_some_and(|b| b.len() > MAX_BYTES)
+        || !(0..1440).contains(&now)
+    {
         return None;
     }
     let vault: Vault = serde_json::from_slice(json).ok()?;
     if vault.version != 2 || vault.next_id < 1 {
         return None;
     }
-    let mut next = vault.next_id;
+    let next = vault.next_id;
     let mut rows = Vec::new();
-    // Validate even the row being removed. Never repair malformed input by deleting it.
+    let day = NaiveDate::from_epoch_days(today)?;
     let mut input = serde_json::Deserializer::from_str(vault.records.get());
-    input
-        .deserialize_seq(Scan(
-            NaiveDate::from_epoch_days(today)?,
-            Some(next),
-            Some(&mut rows),
-            now,
-        ))
-        .ok()?;
-    input.end().ok()?;
     let assigned = if id == -1 { next } else { id };
     let replacement = match draft {
         Some(bytes) => {
@@ -347,27 +418,24 @@ pub fn edit_at(json: &[u8], id: i64, draft: Option<&[u8]>, today: i32, now: i32)
         }
         None => None,
     };
-    let index;
-    if id == -1 {
-        index = rows.len();
-        if index >= MAX_RECORDS as usize {
-            return None;
-        }
-        next = next.checked_add(1)?;
-        rows.push(replacement?);
+    let mut edit = Edit {
+        id,
+        replacement,
+        index: None,
+    };
+    let projection = input
+        .deserialize_seq(Scan(day, Some(next), Some(&mut rows), now, Some(&mut edit)))
+        .ok()?;
+    input.end().ok()?;
+    let index = edit.index?;
+    let data = encode(&rows, next.checked_add(i64::from(id == -1))?)?;
+    // The projection addresses the entire new document. Only the changed row crosses JNI.
+    let changed = if draft.is_some() {
+        &rows[index..=index]
     } else {
-        index = rows.iter().position(|row| row.id == Some(id))?;
-        if let Some(row) = replacement {
-            if rows[index].name.is_some() != row.name.is_some() {
-                return None;
-            }
-            rows[index] = row;
-        } else {
-            rows.remove(index);
-        }
-    }
-    let data = encode(&rows, next)?;
-    let table = view_at(&data, today, now)?;
+        &[]
+    };
+    let table = blob(&projection, changed);
     Some(Change {
         data,
         table,
@@ -381,7 +449,19 @@ mod tests {
     use super::*;
 
     fn edit(json: &[u8], id: i64, draft: Option<&[u8]>, today: i32) -> Option<Change> {
-        edit_at(json, id, draft, today, 0)
+        let change = edit_at(json, id, draft, today, 0)?;
+        let full = view_at(&change.data, today, 0).unwrap();
+        assert_eq!(projection(&change.table), projection(&full));
+        let at = 4 + 4 * projection(&change.table).len();
+        let count = &change.table[at..at + 4];
+        if draft.is_some() {
+            assert_eq!(count, 1i32.to_be_bytes());
+            assert_eq!(&change.table[at + 4..at + 12], change.id.to_be_bytes());
+        } else {
+            assert_eq!(count, 0i32.to_be_bytes());
+            assert_eq!(change.table.len(), at + 4);
+        }
+        Some(change)
     }
 
     // The blob starts with the projection length and its values.
@@ -446,6 +526,19 @@ mod tests {
     }
 
     #[test]
+    fn edits_cannot_hide_bad_source_rows() {
+        for data in [
+            r#"{"version":2,"nextId":2,"records":[{"id":1,"name":" "}]}"#,
+            r#"{"version":2,"nextId":2,"records":[{"id":1,"name":"A"},{"id":1,"name":"B"}]}"#,
+            r#"{"version":2,"nextId":1,"records":[{"id":1,"name":"A"}]}"#,
+        ] {
+            assert!(edit(data.as_bytes(), 1, None, 0).is_none());
+            assert!(edit(data.as_bytes(), 1, Some(br#"{"name":"OK"}"#), 0).is_none());
+            assert!(edit(data.as_bytes(), -1, Some(br#"{"name":"OK"}"#), 0).is_none());
+        }
+    }
+
+    #[test]
     fn rejects_invalid_edits_and_exhausted_ids() {
         let input = migrate(b"[]", 0).unwrap();
         for draft in [
@@ -485,7 +578,10 @@ mod tests {
         assert_eq!(len, expected.len());
         for (i, value) in expected.iter().enumerate() {
             let start = 4 + i * 4;
-            assert_eq!(i32::from_be_bytes(view[start..start + 4].try_into().unwrap()), *value);
+            assert_eq!(
+                i32::from_be_bytes(view[start..start + 4].try_into().unwrap()),
+                *value
+            );
         }
         let mut at = 4 + len * 4;
         let count = i32::from_be_bytes(view[at..at + 4].try_into().unwrap());
@@ -511,7 +607,12 @@ mod tests {
         assert_eq!(texts[7].as_deref(), Some("Ada"));
         assert_eq!(texts[10].as_deref(), Some("tea"));
         assert_eq!(texts[11].as_deref(), Some("2000-02-29"));
-        assert!(view_at(br#"{"version":2,"nextId":1,"records":[{"name":"A"}]}"#, 0, 0).is_none());
+        assert!(view_at(
+            br#"{"version":2,"nextId":1,"records":[{"name":"A"}]}"#,
+            0,
+            0
+        )
+        .is_none());
     }
 
     #[test]

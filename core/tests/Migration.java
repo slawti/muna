@@ -84,11 +84,27 @@ final class Migration {
         Files.deleteIfExists(stage);
     }
 
+    static void stagedComparison() throws Exception {
+        byte[] expected = new byte[256 * 1024 + 17];
+        new java.util.Random(42).nextBytes(expected);
+        Files.write(stage, expected);
+        assert Vault.matches(stage.toFile(), expected);
+        for (int index : new int[]{0, 65535, 65536, expected.length - 1}) {
+            expected[index] ^= 1;
+            assert !Vault.matches(stage.toFile(), expected);
+            expected[index] ^= 1;
+        }
+        assert !Vault.matches(stage.toFile(), Arrays.copyOf(expected, expected.length - 1));
+        assert !Vault.matches(stage.toFile(), Arrays.copyOf(expected, expected.length + 1));
+        Files.delete(stage);
+    }
+
     public static void main(String[] args) throws Exception {
         if (!Migration.class.desiredAssertionStatus()) throw new AssertionError("Use -ea");
         dir = Files.createTempDirectory("muna-synthetic-");
         file = dir.resolve("dates.v1");
         stage = dir.resolve("dates.v1.tmp");
+        stagedComparison();
         master = KeyGenerator.getInstance("AES").generateKey();
         Cipher wrap = Cipher.getInstance(AES);
         wrap.init(Cipher.ENCRYPT_MODE, master);
@@ -129,7 +145,10 @@ final class Migration {
         mustFail(() -> saved.update(3, retry));
         assert saved.records().rows.length == 2;
         Files.delete(stage);
-        saved.update(3, retry);
+        long[] timing = new long[10];
+        saved.update(3, retry, timing);
+        assert timing[0] > 0 && timing[3] - timing[2] >= timing[0];
+        for (int i = 2; i < timing.length; i++) assert timing[i] >= timing[i-1];
         saved.close();
         VaultSession verified = reopen();
         assert verified.records().rows[1].get(Records.NAME).equals("Retry");
