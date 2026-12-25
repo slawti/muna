@@ -1,6 +1,24 @@
 # Muna progress
 
-**Milestone 7 complete for the agreed scope.** [Pixel 8a profiling](PLAN.md#next-session-phase-2--pixel-8a-performance) is underway.
+**Milestone 7 complete for the agreed scope.** Next: [Rust-first performance and memory review](PLAN.md#rust-first-follow-up-proposed-awaiting-approval).
+
+## Session handoff (2026-12-25)
+
+Code pushed to `origin/main` through `9bbfec9` (`4a7a0cf` vault, `454df9e` search, `9bbfec9` benchmark and results). Retained single-pass Rust edits, incremental Java rows, bounded ciphertext comparison and shared search. Dropped JNI block matching. Final checks: 29 Rust tests passed, two timing tests ignored, encrypted JVM, fixture, search and Gradle debug unit checks passed; debug and benchmark APKs built. Only Muna Benchmark was installed. Personal Muna was untouched.
+
+Final Pixel 8a run: median saves 13.90/24.49/89.65 ms at 100/1,000/10,000 records. At 10,000: p95 save 116.43 ms, unlock 111.91 ms, first Home result 53.89 ms, Contacts after Home 22.37 ms, cumulative peak RSS 503364 kB (about 492 MiB). Search and unlock are single samples. Contacts-first, allocation breakdown and the cause of intermittent idle frames remain unverified. No further device run is pending. Memory instrumentation is ready; resume with [next steps](#next-steps). No new migration has been applied.
+
+## Memory breakdown instrumentation (2026-12-25)
+
+Muna Benchmark now prints memory at lock (after setup and after the final report), unlock, first Home search, after the 30 saves, and at the end of each 10,000-record idle window. Each line reports Java heap used/committed, native heap allocated/reserved, point-in-time RSS, cumulative peak RSS and total PSS. Sampling runs after timing ends or outside timed windows. Removed `Records.empty()` and `VaultSession.today()` after confirming they had no callers; kept `Snapshot.today`.
+
+Local checks: debug and benchmark APKs built, Gradle debug unit tests passed, 29 Rust tests passed with two timing tests ignored, encrypted JVM migration, fixture and search checks passed. Pixel 8a memory results are pending; no device numbers are claimed.
+
+### Next steps
+
+1. Install `app/build/outputs/apk/benchmark/app-benchmark.apk` on the Pixel 8a and run 100, 1,000 and 10,000 records. Record the memory lines, then mark plan step 1 complete.
+2. Propose plan step 2 (trace `ACTION_TIME_TICK`, expose Rust `project_at`, skip unchanged refreshes) using the memory results, with before/after checks at all three sizes.
+3. Continue plan steps 3–6 in [PLAN.md](PLAN.md#rust-first-follow-up-proposed-awaiting-approval); storage or encryption changes need separate approval.
 
 ## Single-pass edits and follow-up experiments (2026-12-25)
 

@@ -72,6 +72,8 @@ At each size, discard five warmups and time 30 title edits from submission throu
 
 The benchmark also reports per-stage save medians. Rust measures `edit_at` internally. JNI is elapsed time around the native call minus Rust time, including copies, allocation, cleanup and draft clearing. Queue ends at worker entry; setup covers local date, minute and draft preparation. Decode includes constructing the next snapshot of rows. Encrypt includes IV packing, write includes opening the staged file, sync includes closing it, verify covers the ciphertext comparison and move includes the revocation check. UI spans replacement completion through publication and frame commit. These independent medians need not sum to the end-to-end median. Only the benchmark requests timings. Compare all three sizes; repeat apparent small-vault regressions before drawing conclusions. Peak RSS includes earlier datasets and cannot establish per-edit allocation costs.
 
+Memory lines follow lock after setup and at the end of the run, unlock, first Home search, the 30 measured saves and each 10,000-record idle window. Java is used/committed `Runtime` heap, native is allocated/reserved `Debug` heap, RSS and peak come from `/proc/self/status`, and PSS is total PSS from `Debug.getMemoryInfo`. Sampled points lie outside timed windows; RSS is point-in-time and peak is cumulative.
+
 The updated benchmark keeps the frame listener active after each 10,000-record scroll. It allows two seconds to settle, then counts frames and missing samples for ten seconds. It also checks a synthetic backup in memory after timing ends. The backup checks do not exercise Android file selection or replacement confirmation.
 
 ## Pixel 8a timing checklist (user-run)

@@ -1,12 +1,28 @@
 # Muna milestones
 
-**Milestone 7 complete for the agreed scope.** [Pixel 8a results](PROGRESS.md) include fresh-install restore and the latest search and layout checks. Next: automated profiling with Muna Benchmark.
+**Milestone 7 complete for the agreed scope.** The first Pixel profiling and optimization rounds are complete. Next: measure memory use and prioritize Rust for portable work.
 
 ## Next session: Phase 2 — Pixel 8a performance
 
-- [ ] Extend [Muna Benchmark](app/src/benchmark/java/app/muna/BenchmarkActivity.java) using the [measurement plan](PERFORMANCE.md#phase-2-pixel-profiling). Start with post-authentication unlock and first search, then profile saves, navigation, rendering, backups and resource use.
+- [x] Measure authenticated reopen, search, save stages, scrolling, idle frames and process peak RSS in [Muna Benchmark](app/src/benchmark/java/app/muna/BenchmarkActivity.java).
+- [ ] Continue the [measurement plan](PERFORMANCE.md#phase-2-pixel-profiling) for navigation, rendering, backups and resource use.
 - [x] Run the isolated benchmark at 100, 1,000 and 10,000 synthetic records on the Pixel. Record the current build baseline and any manual gaps in PROGRESS.md.
 - [ ] Rank repeatable delays by user impact. Optimize one measured bottleneck at a time and repeat the same checks. Keep encryption and storage unchanged pending separate approval.
+
+### Rust-first follow-up (proposed, awaiting approval)
+
+Start from the [session handoff](PROGRESS.md#session-handoff-2026-12-25). Build should propose steps 1–3 for approval before editing. The user handles authentication and manual checks on the physical Pixel 8a. Never use an emulator.
+
+1. **Measure memory and clean up.** Separate Java heap, native allocations and process RSS at lock, unlock, first search, save and idle. Recheck callers before removing `Records.empty()` and `VaultSession.today()`. Keep `Snapshot.today`. Instrumentation is added and dead helpers are removed; the Pixel 8a run is pending.
+2. **Refresh only when needed.** Trace `ACTION_TIME_TICK` against intermittent Home idle frames. `VaultSession.refreshDay()` currently decodes a full view before reusing unchanged rows. Expose Rust `project_at` for projection-only refresh, then measure skipping unchanged minutes. Preserve the index when rows and label match. Remove `Records.ids` once its refresh check is redundant. Verify timed events, midnight, birthdays, clock and time-zone changes using local calendar inputs.
+3. **Prototype Rust search.** Move indexing and filtering from `Search.java` into Rust. Retain Android request cancellation and localized labels. Compare Home-first and Contacts-first, Unicode matching, notes privacy, ordering, rapid input, clearing, edits and lock. Avoid decoding every searchable field into cached Java strings.
+4. **Evaluate a Rust-owned session.** Measure retaining parsed rows and compact UTF-8 storage with offsets instead of per-field Java arrays. Decode visible and edited fields on demand. Account for JNI copies, native lifetimes, clearing on lock and failed writes. Keep Android UI, authentication, Keystore, lifecycle and accessibility native.
+5. **Reduce duplicate work.** Return a validated count from Rust for backup confirmation instead of decoding a full preview. Review duplicate date/contact validation and intermediate ciphertext copies. Preserve explicit restore confirmation, exact staged verification, sync and atomic replacement.
+6. **Reassess persistence separately.** Measure remaining serialization and full-file writes. Changing encryption or the storage format requires separate approval and migration tests.
+
+For each change compare 100, 1,000 and 10,000 synthetic records against the same build conditions. Repeat apparent regressions, especially at smaller sizes. Report median, p95 and memory separately. Proposed 10,000-row goals: median save under 50 ms, authenticated unlock under 60 ms, first Home search under 20 ms, peak RSS under 250 MiB and no unnecessary minute refreshes. These are stretch goals, not verified results.
+
+## Milestones
 
 1. Establish the native Android shell, separate theme resources, draft bookmark mark, project documents, and Rust rule crate.
 2. Deliver one secure round trip: unlock, add date, close, reopen, unlock, see the countdown. Verify failed authentication, background timeout, phone lock, and recent-app privacy.

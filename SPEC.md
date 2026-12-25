@@ -37,7 +37,7 @@
 ### User checks on Pixel 8a
 
 - Before testing, add a distinctive date and export the current records under a separate filename. In airplane mode, use local files. Cancel the picker, password sheet and replacement prompt with Back in separate attempts. Check that the distinctive date survives each cancellation, a damaged file, a wrong password and locking before confirmation. Confirm replacement only after checking the counts. The distinctive date should disappear and stay gone after restart.
-- Open Muna Benchmark and authenticate for setup. Keep it foregrounded and unlock again when 100, 1,000 and 10,000 records are ready. Verify the final report shows unlock timing, first and warm search, zero matches and clear on both lists, save timing, frame counts, peak RSS and backup PASS. Follow [PERFORMANCE.md](PERFORMANCE.md#automated-pixel-benchmark).
+- Open Muna Benchmark and authenticate for setup. Keep it foregrounded and unlock again when 100, 1,000 and 10,000 records are ready. Verify the final report shows unlock timing, first and warm search, zero matches and clear on both lists, save timing, frame counts, peak RSS, memory at lock, unlock, first search, save and idle, and backup PASS. Follow [PERFORMANCE.md](PERFORMANCE.md#automated-pixel-benchmark).
 - At 10,000 records, expect two deliberate pauses. Check each ten-second idle sample for zero frames and zero missing samples. Confirm the synthetic backup checks pass. Test picker cancellation and locking separately.
 
 - Use isolated synthetic data for migration and failure testing. Confirm authentication, retained dates and notes, contact edits and persistence after restart. Never use the personal vault for destructive tests.

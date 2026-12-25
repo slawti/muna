@@ -121,7 +121,6 @@ final class VaultSession {
     }
 
     Records records() { return records; }
-    int today() { return today; }
 
     byte[] documentCopy() { return document.clone(); }
 

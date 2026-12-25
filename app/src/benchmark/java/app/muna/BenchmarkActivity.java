@@ -5,7 +5,9 @@ import android.os.Handler;
 import android.view.*;
 import android.widget.ListView;
 import android.widget.EditText;
+import android.widget.TextView;
 import android.database.DataSetObserver;
+import android.os.Debug;
 import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.FileReader;
@@ -13,6 +15,7 @@ import java.util.Arrays;
 import java.util.Locale;
 
 public final class BenchmarkActivity extends MainActivity {
+    private static final double MIB = 1024.0 * 1024.0;
     private final Handler timer = new Handler(android.os.Looper.getMainLooper());
     private final StringBuilder report = new StringBuilder();
     private final long[] saves = new long[30];
@@ -21,6 +24,7 @@ public final class BenchmarkActivity extends MainActivity {
     private VaultWork run;
     private int count, missed, lost;
     private Window.OnFrameMetricsAvailableListener listener;
+    private String lockedMemory;
 
     private int prepared;
     private long authStart;
@@ -47,8 +51,13 @@ public final class BenchmarkActivity extends MainActivity {
         if (run == null) return;
         frame(() -> {
             long end = System.nanoTime();
+            if (lockedMemory != null) {
+                report.append(lockedMemory);
+                lockedMemory = null;
+            }
             report.append(String.format(Locale.US, "%d records\nUnlock open + UI = %.2f + %.2f = %.2f ms\n",
                     size, (opened-authStart)/1e6, (end-opened)/1e6, (end-authStart)/1e6));
+            report.append(memory("unlock"));
             timer.postDelayed(() -> search(size, 0, 0), 500);
         });
     }
@@ -78,6 +87,7 @@ public final class BenchmarkActivity extends MainActivity {
         }, ready -> {
             prepared = ready;
             lock(ready + " synthetic records ready. Unlock to measure.");
+            lockedMemory = memory("lock");
         }, () -> lock("Synthetic data setup failed."));
     }
 
@@ -118,6 +128,7 @@ public final class BenchmarkActivity extends MainActivity {
                     report.append(String.format(Locale.US, "%s %s text/data/frame %.2f/%.2f/%.2f ms\n",
                             contacts ? "Contacts" : "Home", new String[]{"first", "warm", "empty", "clear"}[step],
                             (text[0]-start)/1e6, (filtered-start)/1e6, (end-start)/1e6));
+                    if (step == 0 && !contacts) report.append(memory("first search"));
                     if (step < 3) search(size, tab, step+1);
                     else {
                         ((ViewGroup)findViewById(R.id.tab_bar)).getChildAt(1-tab).performClick();
@@ -166,6 +177,7 @@ public final class BenchmarkActivity extends MainActivity {
                         report.append(String.format(Locale.US, " %.2f", (stage[14]+stage[15])/2e6));
                     }
                     report.append('\n');
+                    report.append(memory("save"));
                     scroll(size, 0);
                 }
             });
@@ -221,6 +233,7 @@ public final class BenchmarkActivity extends MainActivity {
                     if (!list.isShown() || !list.hasWindowFocus()) { lock("Idle test interrupted."); return; }
                     report.append(tab == 0 ? "Home" : "Contacts").append(" idle 10s: ")
                             .append(count).append(" frames, ").append(lost).append(" missing samples\n");
+                    report.append(memory(tab == 0 ? "idle Home" : "idle Contacts"));
                     finishList(size, tab);
                 }, 10000);
             }, 2000);
@@ -248,18 +261,46 @@ public final class BenchmarkActivity extends MainActivity {
             return Backup.open(file, password) == null && session.records().rows.length == 10000;
         }, passed -> {
             report.append("Synthetic backup round trip, wrong password, damage: ").append(passed ? "PASS" : "FAIL");
+            lock("");
+            report.append(memory("lock"));
+            ((TextView)findViewById(R.id.status)).setText(report.toString());
             android.util.Log.i("MunaBenchmark", report.toString());
-            lock(report.toString());
         }, () -> lock("Backup checks failed."));
     }
 
+    private static String memory(String point) {
+        Runtime runtime = Runtime.getRuntime();
+        long javaUsed = runtime.totalMemory() - runtime.freeMemory();
+        long nativeAllocated = Debug.getNativeHeapAllocatedSize();
+        long[] rss = status("VmRSS:", "VmHWM:");
+        Debug.MemoryInfo info = new Debug.MemoryInfo();
+        Debug.getMemoryInfo(info);
+        return String.format(Locale.US,
+                "Memory %s: Java %.1f/%.1f MiB, native %.1f/%.1f MiB, RSS %d kB, peak %d kB, PSS %d kB\n",
+                point, javaUsed / MIB, runtime.totalMemory() / MIB,
+                nativeAllocated / MIB, Debug.getNativeHeapSize() / MIB,
+                rss[0], rss[1], info.getTotalPss());
+    }
+
     private static String peak() {
+        long[] rss = status("VmHWM:");
+        return rss[0] < 0 ? "unavailable" : rss[0] + " kB";
+    }
+
+    private static long[] status(String... keys) {
+        long[] values = new long[keys.length];
+        Arrays.fill(values, -1);
         try (BufferedReader reader = new BufferedReader(new FileReader("/proc/self/status"))) {
             String line;
             while ((line = reader.readLine()) != null) {
-                if (line.startsWith("VmHWM:")) return line.substring(6).trim();
+                for (int i = 0; i < keys.length; i++) {
+                    if (line.startsWith(keys[i])) {
+                        String value = line.substring(keys[i].length()).trim();
+                        values[i] = Long.parseLong(value.endsWith("kB") ? value.substring(0, value.length() - 2).trim() : value);
+                    }
+                }
             }
-        } catch (java.io.IOException ignored) { }
-        return "unavailable";
+        } catch (java.io.IOException | NumberFormatException ignored) { }
+        return values;
     }
 }

@@ -31,10 +31,6 @@ final class Records {
         for (int i = 0; i < rows.length; i++) ids[i] = rows[i].id;
     }
 
-    static Records empty() {
-        return new Records(new int[]{0}, new Record[0]);
-    }
-
     static Records decode(byte[] blob) {
         if (blob == null) return null;
         try {
