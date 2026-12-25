@@ -4,6 +4,8 @@ import android.os.Build;
 import android.os.Handler;
 import android.view.*;
 import android.widget.ListView;
+import android.widget.EditText;
+import android.database.DataSetObserver;
 import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.FileReader;
@@ -14,20 +16,41 @@ public final class BenchmarkActivity extends MainActivity {
     private final Handler timer = new Handler(android.os.Looper.getMainLooper());
     private final StringBuilder report = new StringBuilder();
     private final long[] saves = new long[30];
+    private final long[][] stages = new long[11][saves.length];
     private final long[] frames = new long[4096];
     private VaultWork run;
     private int count, missed, lost;
     private Window.OnFrameMetricsAvailableListener listener;
 
-    @Override void unlocked(VaultWork active, VaultSession.Snapshot ignored) {
+    private int prepared;
+    private long authStart;
+
+    @Override void authenticated() { authStart = System.nanoTime(); }
+
+    @Override void unlocked(VaultWork active, VaultSession.Snapshot loaded) {
+        long opened = System.nanoTime();
         if (!getPackageName().equals("app.muna.benchmark") || Build.VERSION.SDK_INT < 31) {
             lock("Requires Muna Benchmark on Android 12 or newer.");
             return;
         }
         run = active;
-        report.setLength(0);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        load(100);
+        int size = prepared;
+        prepared = 0;
+        if (size == 0) {
+            report.setLength(0);
+            load(100);
+            return;
+        }
+        if (loaded.records.rows.length != size) { lock("Unexpected dataset size."); return; }
+        super.unlocked(active, loaded);
+        if (run == null) return;
+        frame(() -> {
+            long end = System.nanoTime();
+            report.append(String.format(Locale.US, "%d records\nUnlock open + UI = %.2f + %.2f = %.2f ms\n",
+                    size, (opened-authStart)/1e6, (end-opened)/1e6, (end-authStart)/1e6));
+            timer.postDelayed(() -> search(size, 0, 0), 500);
+        });
     }
 
     @Override void endSession() {
@@ -51,17 +74,65 @@ public final class BenchmarkActivity extends MainActivity {
         run.submit(session -> {
             session.restore(Fixtures.document(size));
             if (session.records().rows.length != size) throw new IllegalStateException();
-            return new VaultSession.Snapshot(session);
-        }, loaded -> {
-            tabIndex = 0;
-            super.unlocked(run, loaded);
-            if (run == null) return;
-            ListView home = findViewById(R.id.dates);
-            // Leap-day birthdays sort ahead of the edited event.
-            home.setSelection(1 + size / 4);
-            report.append(size).append(" records\n");
-            timer.postDelayed(() -> edit(size, -5), 500);
+            return size;
+        }, ready -> {
+            prepared = ready;
+            lock(ready + " synthetic records ready. Unlock to measure.");
         }, () -> lock("Synthetic data setup failed."));
+    }
+
+    private void frame(Runnable done) {
+        VaultWork current = run;
+        View root = getWindow().getDecorView();
+        root.getViewTreeObserver().registerFrameCommitCallback(() -> {
+            if (run == current) done.run();
+        });
+        root.invalidate();
+    }
+
+    private void search(int size, int tab, int step) {
+        boolean contacts = tab == 1;
+        ListView list = findViewById(contacts ? R.id.contacts : R.id.dates);
+        EditText input = findViewById(contacts ? R.id.search_contacts : R.id.search_dates);
+        RecordList adapter = (RecordList)list.getAdapter();
+        String query = new String[]{"s", "synthetic", "absent", ""}[step];
+        Runnable timeout = () -> lock("Search timed out.");
+        timer.postDelayed(timeout, 10000);
+        long[] text = new long[1];
+        long start = System.nanoTime();
+        adapter.registerDataSetObserver(new DataSetObserver() {
+            @Override public void onChanged() {
+                adapter.unregisterDataSetObserver(this);
+                long filtered = System.nanoTime();
+                frame(() -> {
+                    long end = System.nanoTime();
+                    timer.removeCallbacks(timeout);
+                    int expected = contacts ? size/2 : size*3/4;
+                    if (step == 2) expected = 0;
+                    else if (!contacts && step != 3) expected--;
+                    ListRows rows = adapter.rows;
+                    int actual = rows.count - rows.first - (rows.past >= 0 ? 1 : 0);
+                    if (actual != expected || !query.contentEquals(input.getText()) || text[0] == 0) {
+                        lock("Unexpected search result."); return;
+                    }
+                    report.append(String.format(Locale.US, "%s %s text/data/frame %.2f/%.2f/%.2f ms\n",
+                            contacts ? "Contacts" : "Home", new String[]{"first", "warm", "empty", "clear"}[step],
+                            (text[0]-start)/1e6, (filtered-start)/1e6, (end-start)/1e6));
+                    if (step < 3) search(size, tab, step+1);
+                    else {
+                        ((ViewGroup)findViewById(R.id.tab_bar)).getChildAt(1-tab).performClick();
+                        if (!contacts) timer.postDelayed(() -> search(size, 1, 0), 500);
+                        else {
+                            // Leap-day birthdays sort ahead of the edited event.
+                            ((ListView)findViewById(R.id.dates)).setSelection(1 + size / 4);
+                            timer.postDelayed(() -> edit(size, -5), 500);
+                        }
+                    }
+                });
+            }
+        });
+        frame(() -> text[0] = System.nanoTime());
+        input.setText(query);
     }
 
     private void edit(int size, int sample) {
@@ -70,20 +141,36 @@ public final class BenchmarkActivity extends MainActivity {
             draft.put("title", "Event " + (sample + 5)).put("date", "2099-01-01");
         } catch (org.json.JSONException e) { throw new AssertionError(e); }
         VaultWork current = run;
+        // Slot zero is a Rust duration. Other slots are Java monotonic timestamps.
+        long[] timing = new long[10];
         long start = System.nanoTime();
         submit(1, draft, () -> {
             View root = getWindow().getDecorView();
             root.getViewTreeObserver().registerFrameCommitCallback(() -> {
                 if (run != current) return;
-                if (sample >= 0) saves[sample] = System.nanoTime() - start;
+                if (sample >= 0) {
+                    long end = System.nanoTime();
+                    saves[sample] = end - start;
+                    stages[0][sample] = timing[0];
+                    stages[1][sample] = timing[1] - start;
+                    for (int i = 2; i <= 9; i++) stages[i][sample] = timing[i] - timing[i-1];
+                    stages[3][sample] -= timing[0];
+                    stages[10][sample] = end - timing[9];
+                }
                 if (sample + 1 < saves.length) edit(size, sample + 1);
                 else {
                     summarize("Save", saves, saves.length);
+                    report.append("Median ms Rust/queue/setup/JNI/decode/encrypt/write/sync/verify/move/UI:");
+                    for (long[] stage : stages) {
+                        Arrays.sort(stage);
+                        report.append(String.format(Locale.US, " %.2f", (stage[14]+stage[15])/2e6));
+                    }
+                    report.append('\n');
                     scroll(size, 0);
                 }
             });
             root.invalidate();
-        }, () -> lock("Synthetic save failed."));
+        }, () -> lock("Synthetic save failed."), timing);
     }
 
     private void summarize(String label, long[] values, int n) {

@@ -1,6 +1,96 @@
 # Muna progress
 
-**Milestone 7 complete for the agreed scope.** Next session: [extend Muna Benchmark on Pixel 8a](PLAN.md#next-session-phase-2--pixel-8a-performance). The new automated measurements are pending.
+**Milestone 7 complete for the agreed scope.** [Pixel 8a profiling](PLAN.md#next-session-phase-2--pixel-8a-performance) is underway.
+
+## Single-pass edits and follow-up experiments (2026-12-25)
+
+Local checks on `6b274ef` plus workspace changes: Rust now validates unchanged rows once during edits. It still validates the replaced or deleted source row. Separate builds test skipping byte-identical 16 KiB blocks at the ends of JNI output, comparing staged ciphertext with bounded buffers, and sharing the search index between lists. Rust tests: 30 passed, two timing tests ignored. Debug and benchmark builds, Gradle debug unit task, encrypted JVM checks, fixture comparisons and search tests passed. The Windows `host-bench` edit median/p95 at 100, 1,000 and 10,000 records was 0.254/0.928, 1.921/2.204 and 24.301/26.323 ms. The host results are mixed; device measurements are needed before claiming a speedup.
+
+Pixel 8a, Android 17, same fixtures, authentication and save sampling as below. The JNI and verification experiments each use the single-pass build as baseline. Save and stage times are in ms. Contacts is the first query on that tab after Home. RSS is cumulative in kB.
+
+| Build | Rows | Save median/p95 | Rust | JNI | Verify | Unlock | First Contacts | Peak RSS |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Single pass | 100 | 16.80/20.16 | 0.70 | 0.27 | 0.39 | 64.02 | 31.70 | 273036 |
+| Single pass | 1,000 | 24.33/34.08 | 4.46 | 1.74 | 1.03 | 33.14 | 33.10 | 303248 |
+| Single pass | 10,000 | 91.58/118.17 | 28.56 | 10.26 | 9.25 | 84.23 | 103.16 | 497884 |
+| JNI experiment | 100 | 15.80/19.20 | 0.60 | 0.27 | 0.36 | 67.94 | 17.23 | 273332 |
+| JNI experiment | 1,000 | 23.92/28.06 | 4.73 | 1.68 | 0.91 | 38.53 | 32.08 | 307192 |
+| JNI experiment | 10,000 | 100.39/141.14 | 28.01 | 10.50 | 9.41 | 95.79 | 79.14 | 500356 |
+| Bounded verification | 100 | 14.83/19.97 | 0.53 | 0.25 | 0.37 | 69.24 | 18.67 | 270788 |
+| Bounded verification | 1,000 | 23.04/28.07 | 5.07 | 1.68 | 0.91 | 44.23 | 41.12 | 307740 |
+| Bounded verification | 10,000 | 90.17/110.15 | 29.04 | 10.91 | 5.22 | 94.53 | 98.13 | 462568 |
+| Shared search | 100 | 13.90/18.61 | 0.63 | 0.26 | 0.35 | 65.09 | 22.06 | 274360 |
+| Shared search | 1,000 | 24.49/35.25 | 5.14 | 1.76 | 0.87 | 47.54 | 25.60 | 300004 |
+| Shared search | 10,000 | 89.65/116.43 | 28.98 | 10.30 | 5.50 | 111.91 | 22.37 | 503364 |
+
+Single pass: four late scroll frames, none missing, zero frames in both idle windows, backup checks passed. Rust medians fell at each size versus both incremental runs. At 100 rows total median rose 0.94 ms versus the repeat, while p95 fell 0.83 ms. Monitor small saves across subsequent runs.
+
+JNI experiment: three late scroll frames, none missing, both idle windows quiet, backup checks passed. Skipping identical blocks did not materially improve JNI time at any size. At 10,000 rows sync also varied from 18.84 to 22.66 ms. The total increase cannot be attributed to JNI alone. Removed block matching and Java reconstruction before the verification run.
+
+Bounded verification: two late scroll frames, none missing, backup checks passed. Home drew 31 frames in ten idle seconds and Contacts drew zero. Investigate intermittent Home activity separately; it also occurred before this change. Keep exact comparison in 64 KiB blocks with at most two buffers: median verification fell at every size, by 4.03 ms at 10,000. Process peak RSS was lower at 100 and 10,000 but higher at 1,000 versus single pass. After removing the JNI experiment, 29 Rust tests passed and two timing tests were ignored.
+
+Shared search builds on bounded verification. Keep the shared index: first Contacts results after Home took 22.37 ms versus 98.13 ms at 10,000 and 25.60 versus 41.12 ms at 1,000. At 100 the sample rose from 18.67 to 22.06 ms. First Home results took 25.84, 27.80 and 53.89 ms. Each search and unlock is a single observation; Contacts-first remains unmeasured. At 10,000, unlock was 111.91 ms and peak RSS reached 503364 kB. Neither improved in this comparison. Three late scroll frames, none missing, zero idle frames on both lists and backup checks passed. Only the isolated benchmark was installed. The final debug and benchmark builds, debug unit task and JVM checks passed.
+
+## Incremental edit profiling (2026-12-25)
+
+Same Pixel 8a, Android 17 and synthetic workloads as below, local changes on `6b274ef`. Both builds request [save stage timings](PERFORMANCE.md#automated-pixel-benchmark). Five warmups and 30 saves per size, times in ms. Peak RSS is cumulative in kB. Allocation counts were not captured.
+
+| Build | Rows | Save median/p95 | Rust | Queue | Setup | JNI | Decode | Encrypt | Write | Sync | Verify | Move | UI | Peak RSS |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Full view | 100 | 16.68/20.43 | 0.82 | 0.09 | 0.05 | 0.32 | 0.11 | 0.33 | 0.50 | 2.43 | 0.39 | 0.23 | 11.41 | 275652 |
+| Full view | 1,000 | 27.49/35.08 | 6.99 | 0.10 | 0.10 | 2.51 | 0.41 | 0.87 | 0.99 | 2.78 | 1.04 | 0.38 | 11.35 | 331660 |
+| Full view | 10,000 | 109.71/154.14 | 37.88 | 0.13 | 0.08 | 12.52 | 2.25 | 4.01 | 2.86 | 23.20 | 9.58 | 2.57 | 14.91 | 492272 |
+| Incremental | 100 | 14.73/20.73 | 0.90 | 0.08 | 0.06 | 0.28 | 0.02 | 0.38 | 0.53 | 2.33 | 0.38 | 0.22 | 8.44 | 272928 |
+| Incremental | 1,000 | 25.45/33.32 | 6.34 | 0.08 | 0.08 | 1.88 | 0.08 | 0.80 | 0.99 | 3.19 | 1.25 | 0.45 | 10.25 | 308256 |
+| Incremental | 10,000 | 103.99/138.80 | 31.87 | 1.61 | 0.12 | 10.45 | 0.30 | 3.72 | 2.95 | 21.66 | 9.24 | 2.67 | 16.37 | 481800 |
+| Repeat | 100 | 15.86/20.99 | 0.80 | 0.08 | 0.06 | 0.30 | 0.02 | 0.37 | 0.52 | 2.21 | 0.38 | 0.23 | 10.92 | 263216 |
+| Repeat | 1,000 | 27.25/34.51 | 7.00 | 0.10 | 0.09 | 2.03 | 0.08 | 0.86 | 0.95 | 2.92 | 1.08 | 0.37 | 12.76 | 307492 |
+| Repeat | 10,000 | 98.16/175.18 | 31.54 | 1.58 | 0.13 | 10.46 | 0.29 | 3.63 | 2.85 | 18.82 | 9.53 | 2.70 | 14.14 | 500420 |
+
+Full-view baseline: one late frame (1,000 Home), no missing samples, both idle windows had zero frames, backup checks passed. The incremental comparison replaces the full display payload with a projection and at most one row. The encrypted document is still rewritten in full.
+
+First incremental run: median saves fell 11.7%, 7.4% and 5.2%. Peak RSS fell at all sizes. At 100 rows, p95 rose 0.30 ms. At 10,000, decode fell from 2.25 to 0.30 ms, but the save median remained above 100 ms. Two late frames (100 Home, 10,000 Contacts), none missing. The ten-second idle windows recorded 29 Home frames and zero Contacts frames. Backup checks passed. Single 10,000-row samples for unlock and first Contacts result rose from 90.16 to 121.55 ms and 70.89 to 96.55 ms respectively. Both precede edits at that size. Repeat to check variation.
+
+Repeat after force-stop: zero idle frames on both lists, four late scroll frames, no missing samples, backup checks passed. ADB reported 519 ms cold launch. At 10,000 rows unlock returned to 92.42 ms, while first Contacts result remained slower at 91.96 ms. Both incremental runs reduced median save and decode times across sizes. Only the repeat cleared 100 ms at 10,000; its p95 and RSS exceeded baseline. At 100 rows p95 exceeded baseline by 0.30 and 0.56 ms. With one baseline and two incremental runs of 30 saves each, these observations cannot establish tail latency or memory improvements. Keep incremental updates for the consistent median and decode improvements. Investigate slow saves with per-stage tail measurements and repeat first Contacts searches before attributing the difference.
+
+Local verification: debug and benchmark APKs, Gradle debug unit task, 28 Rust tests (two timing tests ignored), encrypted JVM checks, search and fixture checks passed. Add, replace and delete matched a full reopen at all sizes, including IDs, projection and all six fields. The desktop timing tool required a separate `host-bench` build. Its incremental edit median/p95 in ms was 0.176/0.258, 2.264/2.889 and 21.782/23.397 respectively; these exclude Android rendering and durable storage.
+
+## Authenticated reopen and search benchmark (2026-12-25)
+
+Local changes on `6b274ef`: the benchmark prepares each encrypted fixture before a real unlock and measures Home and Contacts search through frame commit. Follow the [run instructions](PERFORMANCE.md#automated-pixel-benchmark). Debug and benchmark builds, Gradle debug unit test task, 28 Rust tests (two timing tests ignored), encrypted JVM migration, fixture and search checks passed. Host search checks include ordering, rapid input and clearing at all three sizes.
+
+Pixel 8a, Android 17, Europe/Paris: installed and launched `app.muna.benchmark` separately with `adb shell am start -S -W -n app.muna.benchmark/app.muna.BenchmarkActivity`. ADB reported unknown launch state, so no cold launch timing is claimed. Further breakdown of open and filtering stages, keyboard input and physical presentation require separate measurements.
+
+Baseline before the Rust edit change. Times in ms. One authenticated reopen per size and one search sequence per list; five warmups then 30 measured saves per size. RSS is the cumulative process high-water mark.
+
+| Rows | Open + UI = unlock | Save median/p95 | Home scroll median/p95 | Contacts scroll median/p95 | Peak RSS kB |
+| ---: | --- | --- | --- | --- | ---: |
+| 100 | 8.48 + 76.53 = 85.01 | 16.44/18.80 | 5.85/8.76 | 6.51/9.05 | 261612 |
+| 1,000 | 19.04 + 23.36 = 42.40 | 28.10/36.81 | 6.17/8.94 | 6.66/9.15 | 326508 |
+| 10,000 | 67.73 + 39.96 = 107.69 | 134.41/176.58 | 6.37/9.43 | 6.46/8.65 | 495308 |
+
+| Rows/list | First text/data/frame | Warm frame | No matches frame | Clear frame | Late/total scroll frames |
+| --- | --- | ---: | ---: | ---: | --- |
+| 100 Home | 12.35/11.70/22.98 | 16.68 | 16.65 | 14.04 | 0/1194 |
+| 100 Contacts | 13.51/13.33/20.19 | 15.37 | 18.07 | 15.69 | 0/1187 |
+| 1,000 Home | 13.18/15.89/29.98 | 16.34 | 19.02 | 13.12 | 0/1194 |
+| 1,000 Contacts | 13.17/16.32/23.01 | 17.23 | 18.69 | 14.59 | 1/1187 |
+| 10,000 Home | 13.93/57.44/72.97 | 19.07 | 15.63 | 17.66 | 0/1193 |
+| 10,000 Contacts | 13.05/74.09/84.64 | 13.39 | 16.79 | 17.94 | 0/1187 |
+
+No missing frames. Both 10,000-row lists produced zero idle frames over ten seconds each. Synthetic backup round trip, wrong password and damage checks passed. Saves at 10,000 exceeded the 100 ms target. Test eliminating the duplicate Rust parse first; this run does not isolate its contribution.
+
+### Rust edit comparison (2026-12-25)
+
+Same Pixel, benchmark variant, launch command, fixtures and sampling as above. Rust validates the original rows, skips the original sort and builds the edited projection and blob directly from parsed rows. Encoding, encryption and durable replacement are unchanged. Both APKs rebuilt; Gradle debug unit task, 28 Rust tests (two ignored timing tests), encrypted migration, fixture and search checks passed. Edited blobs matched fresh reads byte-for-byte at all three fixture sizes.
+
+| Rows | Save median/p95 ms | Open + UI = unlock ms | First Home/Contacts frame ms | Peak RSS kB |
+| ---: | --- | --- | --- | ---: |
+| 100 | 16.43/19.77 | 7.68 + 55.52 ≈ 63.19 | 20.81/22.18 | 270692 |
+| 1,000 | 26.32/34.85 | 9.47 + 17.84 = 27.31 | 42.80/38.43 | 335308 |
+| 10,000 | 105.29/134.82 | 63.29 + 26.23 = 89.52 | 62.51/90.07 | 489896 |
+
+At 10,000 rows the save median fell 29.12 ms (21.7%) and p95 fell 41.76 ms (23.6%). The median remains 5.29 ms above the 100 ms threshold. One run per build; unlock and search were single samples outside the changed path. Home and Contacts late frames respectively: 0/1191 and 1/1187 at 100, 0/1193 and 1/1188 at 1,000, 1/1192 and 0/1186 at 10,000. No missing samples. Both idle intervals had zero frames. Synthetic backup checks passed. Only the isolated benchmark was installed. Next measure save stages before choosing another optimization.
 
 ## Save path review (2026-12-24, host only, unmeasured)
 
@@ -193,8 +283,9 @@ Per-row uses pre-extracted ISO strings. Batch includes UTF-8 copying, validation
 
 ```powershell
 cargo +stable-x86_64-pc-windows-gnu build --locked --release --manifest-path core/Cargo.toml --features host-bench
-javac -d core/target/bench app/src/main/java/app/muna/Rules.java app/src/main/java/app/muna/Records.java core/tests/Benchmark.java
-java '-Djava.library.path=core/target/release' -cp core/target/bench app.muna.Benchmark
+# Compile the encrypted JVM checks above first for the current Java classes.
+javac -cp core/target/migration -d core/target/migration core/tests/Benchmark.java
+java '-Djava.library.path=core/target/release' -cp core/target/migration app.muna.Benchmark
 ```
 
 ### Pixel 8a baseline (user-reported, 2026-12-17)

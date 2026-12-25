@@ -5,7 +5,7 @@
 ## Next session: Phase 2 — Pixel 8a performance
 
 - [ ] Extend [Muna Benchmark](app/src/benchmark/java/app/muna/BenchmarkActivity.java) using the [measurement plan](PERFORMANCE.md#phase-2-pixel-profiling). Start with post-authentication unlock and first search, then profile saves, navigation, rendering, backups and resource use.
-- [ ] Run the isolated benchmark at 100, 1,000 and 10,000 synthetic records on the Pixel. Record the current build baseline and any manual gaps in PROGRESS.md.
+- [x] Run the isolated benchmark at 100, 1,000 and 10,000 synthetic records on the Pixel. Record the current build baseline and any manual gaps in PROGRESS.md.
 - [ ] Rank repeatable delays by user impact. Optimize one measured bottleneck at a time and repeat the same checks. Keep encryption and storage unchanged pending separate approval.
 
 1. Establish the native Android shell, separate theme resources, draft bookmark mark, project documents, and Rust rule crate.
@@ -20,9 +20,11 @@
 
 A read of the edit path found these before any storage change. Each needs the Pixel baseline above and a before/after run on the same dataset. None alters the file format or the security checks.
 
-- [ ] Build: build the edit's view blob from the rows the edit already parsed, instead of parsing the serialized document a second time through `view_at`. Assert equality with `view_at` across synthetic documents.
-- [ ] Build: return the changed row and projection from an edit and reuse unchanged `Record` objects in Java, as `refreshDay` already does. Record allocations and decode time before and after.
-- [ ] Build: verify the staged file with a digest over a bounded buffer instead of loading a second full copy. Keep the [SECURITY.md](SECURITY.md) comparison.
+- [x] Build: build the edit's view blob from the rows the edit already parsed, instead of parsing the serialized document a second time through `view_at`. Assert equality with `view_at` across synthetic documents.
+- [x] Build: return the changed row and projection from an edit and reuse unchanged `Record` objects in Java. Decode time and process peak RSS are in PROGRESS.md.
+- [ ] Measure per-edit allocations separately from process peak RSS.
+- [x] Measure staged verification with bounded buffers and exact byte comparison. Keep the [SECURITY.md](SECURITY.md) comparison.
+- [ ] Trace intermittent Home idle frames on the Pixel, including whether they coincide with minute changes.
 - [ ] Build: encrypt into the staged stream so no intermediate ciphertext copy is allocated.
 - [ ] Build: index the ID lookup used by edits instead of scanning the row list.
 - [ ] Run: repeat the benchmark and record whether [indexed storage](ARCHITECTURE.md#storage-evolution) is still needed at 10,000 records.
@@ -33,7 +35,7 @@ Ordered by impact, largest cost last because it changes storage. The estimates a
 
 **Phase 0 — instrument.** Stage marks in the benchmark APK for queue wait, Rust edit, JNI transfer, decode, encryption, staging write, `sync`, verification, replacement and frame commit. Split the host edit benchmark into parse, validate and sort, serialize, blob and copy. Report document size and bytes moved per stage. Test whether a direct buffer removes one JNI copy of a large document.
 
-**Phase 1 — copies and passes, no format change.** Single-parse edit; incremental view that reuses unchanged rows; digest-based staged verification over a bounded buffer; encryption straight into the staged stream; one cipher per session; ID-indexed lookup; pre-sized Rust buffers; lazy row text decoding.
+**Phase 1 — copies and passes, no format change.** Single-parse edit; incremental view that reuses unchanged rows; staged verification over bounded buffers; encryption straight into the staged stream; one cipher per session; ID-indexed lookup; pre-sized Rust buffers; lazy row text decoding.
 
 **Phase 2 — shrink the document.** Compress before encryption with a bounded decompressed size, so the write, `sync`, read-back, encryption, decryption and JNI copies shrink together. Keep existing files readable through a version bump and a migration test. Use the same container for backups.
 

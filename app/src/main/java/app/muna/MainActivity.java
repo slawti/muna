@@ -128,6 +128,7 @@ public class MainActivity extends Activity {
                 }
                 @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
                     if (prompt != attempt) return;
+                    MainActivity.this.authenticated();
                     prompt = null;
                     if (inactive()) { lock(""); return; }
                     work.submit(session -> {
@@ -146,6 +147,8 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if (snapshot == null || !TabShell.back(this)) super.onBackPressed();
     }
+
+    void authenticated() { }
 
     void unlocked(VaultWork active, VaultSession.Snapshot loaded) {
         snapshot = loaded;
@@ -197,9 +200,13 @@ public class MainActivity extends Activity {
     }
 
     void submit(long id, JSONObject replacement, Runnable success, Runnable failure) {
+        submit(id, replacement, success, failure, null);
+    }
+
+    void submit(long id, JSONObject replacement, Runnable success, Runnable failure, long[] timing) {
         if (snapshot == null) return;
         work.submit(session -> {
-            session.update(id, replacement);
+            session.update(id, replacement, timing);
             return new VaultSession.Snapshot(session);
         }, saved -> {
             snapshot = saved;

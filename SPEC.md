@@ -30,11 +30,14 @@
 - Reject malformed records, duplicate IDs and unsupported versions without overwriting input. Simulate failed writes and interruption before and after replacement. Reopening returns the complete old or new state. Retrying migration creates no duplicates.
 - Submit two edits in succession. Both persist in order. Lock with a write pending, then unlock again. No stale result updates the UI or overwrites the newer session. Check cancellation and commit outcomes separately.
 - Compare deterministic results on all [benchmark datasets](PERFORMANCE.md). Record timings and memory where measurable, missing evidence and the storage decision. Verify bulk processing and file writes stay off the UI thread.
+- Compare save median, p95, stage medians and process peak RSS at 100, 1,000 and 10,000 records before and after changing edit handling. Investigate repeatable small-vault regressions. Check add, replace and delete against a full reopen, including IDs, order, private text and failed staging.
+- Reject an edit even when it would remove or replace a malformed or duplicate row. After deletion, compare shifted birthday and Past indices with a fresh open. Keep the original document available until the encrypted replacement succeeds.
+- Verify matching and changed ciphertext at the first and last byte, across buffer boundaries, with truncation and with extra bytes. Test JNI reconstruction for edits at the start and middle, repeated edits, deletion and append. Check that both lists share an index while the snapshot and localized birthday label match, and rebuild it after data or label changes.
 
 ### User checks on Pixel 8a
 
 - Before testing, add a distinctive date and export the current records under a separate filename. In airplane mode, use local files. Cancel the picker, password sheet and replacement prompt with Back in separate attempts. Check that the distinctive date survives each cancellation, a damaged file, a wrong password and locking before confirmation. Confirm replacement only after checking the counts. The distinctive date should disappear and stay gone after restart.
-- Open Muna Benchmark and authenticate. Leave it foregrounded until it locks and shows results for 100, 1,000 and 10,000 records. Check save timing, Home and Contacts frame counts and peak RSS. Follow [PERFORMANCE.md](PERFORMANCE.md#automated-pixel-benchmark).
+- Open Muna Benchmark and authenticate for setup. Keep it foregrounded and unlock again when 100, 1,000 and 10,000 records are ready. Verify the final report shows unlock timing, first and warm search, zero matches and clear on both lists, save timing, frame counts, peak RSS and backup PASS. Follow [PERFORMANCE.md](PERFORMANCE.md#automated-pixel-benchmark).
 - At 10,000 records, expect two deliberate pauses. Check each ten-second idle sample for zero frames and zero missing samples. Confirm the synthetic backup checks pass. Test picker cancellation and locking separately.
 
 - Use isolated synthetic data for migration and failure testing. Confirm authentication, retained dates and notes, contact edits and persistence after restart. Never use the personal vault for destructive tests.
