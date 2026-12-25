@@ -12,6 +12,17 @@ final class Records {
     final int[] projection;
     final Record[] rows;
     final long[] ids;
+    // Accessed only on the serial vault worker. A new snapshot invalidates the index.
+    private Search search;
+    private String searchLabel;
+
+    Search search(String label) {
+        if (search == null || !label.equals(searchLabel)) {
+            search = new Search(this, label);
+            searchLabel = label;
+        }
+        return search;
+    }
 
     private Records(int[] projection, Record[] rows) {
         this.projection = projection;

@@ -14,8 +14,6 @@ final class Search {
         private final VaultWork work;
         private final String label;
         private volatile int latest;
-        private Records.Record[] source;
-        private Search index;
 
         Requests(VaultWork work, String label) {
             this.work = work;
@@ -30,10 +28,7 @@ final class Search {
             }
             work.submit(session -> {
                 if (ticket != latest) return null;
-                if (source != records.rows) {
-                    index = new Search(records, label);
-                    source = records.rows;
-                }
+                Search index = records.search(label);
                 return ticket == latest ? index.filter(records.projection, contacts, query) : null;
             }, result -> {
                 if (ticket == latest && result != null) show.accept(result);
